@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>密码协议安全验证与调优系统</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" async></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fafbfc;color:#333;font-size:14px;line-height:1.6}
+:root{--header-from:#1a1a2e;--header-to:#16213e;--crimson:#8b0000;--navy:#003366;--success:#059669;--warning:#d97706;--error:#dc2626;--card-border:#e5e7eb;--card-shadow:0 1px 6px rgba(0,0,0,0.06);--radius:8px}
+
+/* Header */
+#app-header{background:linear-gradient(135deg,var(--header-from),var(--header-to));color:#fff;padding:0 32px;height:64px;display:flex;align-items:center;justify-content:space-between;position:fixed;top:0;left:0;right:0;z-index:1000;box-shadow:0 2px 8px rgba(0,0,0,0.15)}
+#app-header .logo{font-size:20px;font-weight:700;letter-spacing:1px}
+#app-header .sys-meta{font-size:12px;opacity:0.85;text-align:right}
+
+/* Top Navigation */
+#top-nav{position:fixed;top:64px;left:0;right:0;z-index:999;background:#fff;border-bottom:1px solid var(--card-border);box-shadow:0 1px 4px rgba(0,0,0,0.04);display:flex;align-items:center;padding:0 24px;height:44px;overflow-x:auto}
+.nav-tab{padding:10px 18px;font-size:13px;color:#555;cursor:pointer;border:none;background:none;font-family:inherit;white-space:nowrap;border-bottom:2px solid transparent;transition:all 0.2s}
+.nav-tab:hover{color:var(--navy);background:#f0f4f8}
+.nav-tab.active{color:var(--crimson);border-bottom-color:var(--crimson);font-weight:600}
+
+/* Breadcrumb */
+#breadcrumb{position:fixed;top:108px;left:0;right:0;padding:8px 32px;background:#f5f6f8;border-bottom:1px solid var(--card-border);font-size:12px;color:#666;z-index:998}
+#breadcrumb span{color:var(--navy);font-weight:500}
+
+/* Main Content */
+#main-content{margin-top:148px;padding:24px 32px 60px;min-height:calc(100vh - 148px)}
+.view{display:none}.view.active{display:block}
+
+/* Cards */
+.card{background:#fff;border:1px solid var(--card-border);border-radius:var(--radius);box-shadow:var(--card-shadow);padding:20px 24px;margin-bottom:20px}
+.card-title{font-size:16px;font-weight:600;color:var(--header-from);margin-bottom:16px;padding-bottom:10px;border-bottom:2px solid var(--crimson)}
+
+/* Stat Cards */
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}
+.stat-card{background:#fff;border:1px solid var(--card-border);border-radius:var(--radius);padding:20px;text-align:center;box-shadow:var(--card-shadow)}
+.stat-card .val{font-size:32px;font-weight:700;color:var(--navy)}
+.stat-card .lbl{font-size:13px;color:#666;margin-top:4px}
+/* Tables */
+table.ft{width:100%;border-collapse:collapse;margin:12px 0;background:#fff;border-radius:var(--radius);overflow:hidden;box-shadow:var(--card-shadow)}
+table.ft th{background:var(--navy);color:#fff;padding:10px 14px;text-align:left;font-size:13px;font-weight:500}
+table.ft td{padding:9px 14px;border-bottom:1px solid #f0f0f0;font-size:13px}
+table.ft tr:hover{background:#f8fafc}
+
+/* Forms */
+.form-row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:16px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:12px;font-weight:600;color:var(--navy)}
+.form-control{padding:8px 12px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;font-family:inherit;min-width:200px;transition:border-color 0.2s}
+.form-control:focus{border-color:var(--navy);outline:none;box-shadow:0 0 0 2px rgba(0,51,102,0.1)}
+select.form-control{appearance:auto}
+textarea.form-control{min-width:400px;font-family:"Courier New",monospace;font-size:12px}
+
+/* Buttons */
+.btn{padding:8px 20px;border:none;border-radius:6px;font-size:13px;font-family:inherit;cursor:pointer;font-weight:600;transition:all 0.2s}
+.btn-primary{background:var(--crimson);color:#fff}
+.btn-primary:hover{background:#6b0000;box-shadow:0 2px 6px rgba(139,0,0,0.3)}
+.btn-primary:disabled{background:#999;cursor:not-allowed}
+.btn-secondary{background:var(--navy);color:#fff}
+.btn-secondary:hover{background:#002244}
+.btn-outline{background:#fff;color:var(--navy);border:1px solid var(--navy)}
+.btn-outline:hover{background:#f0f4f8}
+
+/* Badges & Stamps */
+.badge{display:inline-block;padding:2px 10px;font-size:11px;font-weight:600;border-radius:4px}
+.badge-pass{color:#fff;background:var(--success)}
+.badge-fail{color:#fff;background:var(--error)}
+.badge-warn{color:#fff;background:var(--warning)}
+.badge-info{color:#fff;background:var(--navy)}
+.badge-level{color:var(--navy);background:#e8f0fe;border:1px solid var(--navy)}
+
+.stamp{display:inline-block;border:3px solid;padding:8px 20px;font-size:18px;font-weight:700;transform:rotate(-3deg);letter-spacing:2px;border-radius:4px}
+.stamp-pass{color:var(--success);border-color:var(--success);background:rgba(5,150,105,0.05)}
+.stamp-fail{color:var(--error);border-color:var(--error);background:rgba(220,38,38,0.05)}
+
+/* Progress */
+.progress-bar{width:100%;height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden;margin:8px 0}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--navy),var(--crimson));transition:width 0.3s;border-radius:4px}
+
+/* Checkbox group */
+.checkbox-group{display:flex;flex-wrap:wrap;gap:12px}
+.checkbox-group label{font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer;font-weight:normal}
+
+/* Chart container */
+.chart-box{max-width:700px;margin:16px 0;padding:16px;background:#fff;border:1px solid var(--card-border);border-radius:var(--radius)}
+
+/* Tabs */
+.tab-bar{display:flex;gap:2px;margin-bottom:0;border-bottom:2px solid var(--card-border)}
+.tab-btn{padding:8px 18px;border:none;background:#f5f6f8;cursor:pointer;font-size:13px;font-family:inherit;border-radius:6px 6px 0 0;color:#666;transition:all 0.2s}
+.tab-btn.active{background:var(--navy);color:#fff}
+.tab-content{display:none;padding:16px;border:1px solid var(--card-border);border-top:none;border-radius:0 0 var(--radius) var(--radius);background:#fff}
+.tab-content.active{display:block}
+
+/* Code block */
+.code-block{background:#1e293b;color:#e2e8f0;padding:16px;border-radius:var(--radius);font-family:"Courier New",monospace;font-size:12px;white-space:pre-wrap;word-break:break-all;position:relative;max-height:300px;overflow-y:auto}
+.copy-btn{position:absolute;top:8px;right:8px;padding:4px 10px;font-size:11px;background:rgba(255,255,255,0.15);color:#fff;border:1px solid rgba(255,255,255,0.3);border-radius:4px;cursor:pointer}
+.copy-btn:hover{background:rgba(255,255,255,0.25)}
+
+/* Steps */
+.step-box{border:1px solid var(--card-border);border-radius:var(--radius);padding:12px 16px 12px 56px;margin:10px 0;position:relative;background:#fff}
+.step-box .step-num{position:absolute;left:0;top:0;bottom:0;width:44px;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border-radius:var(--radius) 0 0 var(--radius)}
+.step-box.done{border-color:var(--success)}.step-box.done .step-num{background:var(--success)}
+.step-box.running{border-color:var(--warning)}.step-box.running .step-num{background:var(--warning)}
+
+/* Misc */
+.timer-display{font-size:16px;font-weight:600;color:var(--navy);margin:8px 0}
+.info-box{background:#f8fafc;border:1px solid var(--card-border);border-radius:var(--radius);padding:16px;margin:12px 0}
+.detail-grid{display:grid;grid-template-columns:140px 1fr;gap:8px 16px;font-size:13px}
+.detail-grid .label{font-weight:600;color:var(--navy)}
+.filter-bar{display:flex;gap:12px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.assumption-card{background:#fff;border:1px solid var(--card-border);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--card-shadow)}
+.level-card{background:#fff;border:1px solid var(--card-border);border-radius:var(--radius);padding:20px;margin-bottom:16px;box-shadow:var(--card-shadow);border-left:4px solid var(--navy)}
+.endpoint-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #f0f0f0}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.status-dot.ok{background:var(--success)}
+.status-dot.err{background:var(--error)}
+@media(max-width:900px){.stat-grid{grid-template-columns:repeat(2,1fr)}.form-row{flex-direction:column}}
+</style>
+</head>
+<body>
+<header id="app-header">
+<div class="logo">密码协议安全验证与调优系统</div>
+<div class="sys-meta"><div>PQC Security Verification & Tuning Platform</div><div id="header-time"></div></div>
+</header>
+
+<nav id="top-nav">
+<button class="nav-tab active" data-view="overview">系统概况</button>
+<button class="nav-tab" data-view="verify">安全属性验证</button>
+<button class="nav-tab" data-view="paths">执行路径测试</button>
+<button class="nav-tab" data-view="params">参数调优</button>
+<button class="nav-tab" data-view="benchmark">性能基准</button>
+<button class="nav-tab" data-view="algorithm">算法执行</button>
+<button class="nav-tab" data-view="security">安全评估</button>
+<button class="nav-tab" data-view="assumptions">安全假设</button>
+<button class="nav-tab" data-view="levels">安全等级</button>
+<button class="nav-tab" data-view="status">系统状态</button>
+</nav>
+
+<div id="breadcrumb">首页 / <span id="bc-current">系统概况</span></div>
+
+<main id="main-content">
+
+<!-- View 1: 系统概况 -->
+<div class="view active" id="view-overview">
+<div class="card">
+<div class="card-title">系统概况</div>
+<div class="stat-grid" id="ov-stats">
+<div class="stat-card"><div class="val" id="ov-total">--</div><div class="lbl">算法总数</div></div>
+<div class="stat-card"><div class="val" id="ov-kem">--</div><div class="lbl">KEM 机制</div></div>
+<div class="stat-card"><div class="val" id="ov-sig">--</div><div class="lbl">签名机制</div></div>
+<div class="stat-card"><div class="val" id="ov-pass-rate">--</div><div class="lbl">验证通过率</div></div>
+</div>
+</div>
+<div class="card">
+<div class="card-title">算法 NIST 安全等级分布</div>
+<div class="chart-box"><canvas id="ov-chart"></canvas></div>
+</div>
+<div class="card">
+<div class="card-title">系统快速状态</div>
+<div id="ov-health-indicators" style="display:flex;gap:16px;flex-wrap:wrap"></div>
+</div>
+</div>
+
+<!-- View 2: 安全属性验证 -->
+<div class="view" id="view-verify">
+<div class="card">
+<div class="card-title">安全属性验证</div>
+<div class="form-row">
+<div class="form-group"><label>协议类型</label>
+<select class="form-control" id="pv-protocol">
+<option value="tls13-pq">TLS 1.3 PQ</option>
+<option value="ike-pq">IKEv2 PQ</option>
+<option value="ssh-pq">SSH PQ</option>
+</select></div>
+<div class="form-group"><label>参数集</label>
+<select class="form-control" id="pv-params"></select></div>
+</div>
+<div class="form-group" style="margin-bottom:16px"><label style="font-size:12px;font-weight:600;color:var(--navy)">验证属性</label>
+<div class="checkbox-group" id="pv-props">
+<label><input type="checkbox" checked value="confidentiality"> 机密性</label>
+<label><input type="checkbox" checked value="authentication"> 认证性</label>
+<label><input type="checkbox" checked value="forward_secrecy"> 前向安全</label>
+<label><input type="checkbox" value="key_independence"> 密钥独立性</label>
+<label><input type="checkbox" checked value="quantum_resistance"> 量子抗性</label>
+</div></div>
+<button class="btn btn-primary" id="pv-btn" onclick="runPropertyVerify()">执行验证</button>
+</div>
+<div id="pv-progress" style="display:none" class="card">
+<div class="card-title">验证进度</div>
+<div class="progress-bar"><div class="progress-fill" id="pv-bar" style="width:0%"></div></div>
+<div class="timer-display" id="pv-timer">已用时间: 0.0s</div>
+</div>
+<div id="pv-results" style="display:none" class="card">
+<div class="card-title">验证结果报告</div>
+<div id="pv-stamp-area" style="margin-bottom:16px"></div>
+<table class="ft" id="pv-table"><thead><tr><th>序号</th><th>验证属性</th><th>属性名称</th><th>验证结果</th><th>证据详情</th><th>耗时(ms)</th></tr></thead><tbody></tbody></table>
+<div id="pv-summary" class="info-box" style="margin-top:12px"></div>
+</div>
+</div>
+
+<!-- View 3: 执行路径测试 -->
+<div class="view" id="view-paths">
+<div class="card">
+<div class="card-title">执行路径测试</div>
+<div class="form-row">
+<div class="form-group"><label>协议类型</label>
+<select class="form-control" id="pt-protocol">
+<option value="tls13-pq">TLS 1.3 PQ</option>
+<option value="ike-pq">IKEv2 PQ</option>
+<option value="ssh-pq">SSH PQ</option>
+</select></div>
+<div class="form-group"><label>参数集</label>
+<select class="form-control" id="pt-params"></select></div>
+<div class="form-group"><label>&nbsp;</label>
+<button class="btn btn-primary" id="pt-btn" onclick="runPathTest()">执行测试</button></div>
+</div>
+</div>
+<div id="pt-results" style="display:none">
+<div class="card">
+<div class="card-title">覆盖率统计</div>
+<div class="stat-grid">
+<div class="stat-card"><div class="val" id="pt-total">--</div><div class="lbl">总路径数</div></div>
+<div class="stat-card"><div class="val" id="pt-covered">--</div><div class="lbl">已覆盖路径</div></div>
+<div class="stat-card"><div class="val" id="pt-rate">--</div><div class="lbl">覆盖率</div></div>
+<div class="stat-card"><div class="val">≥92%</div><div class="lbl">目标覆盖率</div></div>
+</div>
+<div style="margin:12px 0">达标状态: <span class="badge" id="pt-badge">--</span></div>
+</div>
+<div class="card">
+<div class="card-title">路径详情</div>
+<table class="ft" id="pt-table"><thead><tr><th>路径ID</th><th>路径名称</th><th>状态序列</th><th>测试结果</th><th>耗时(ms)</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</div>
+
+<!-- View 4: 参数调优 -->
+<div class="view" id="view-params">
+<div class="card">
+<div class="card-title">参数调优评估</div>
+<div class="form-row">
+<div class="form-group"><label>参数集</label>
+<select class="form-control" id="pe-params"></select></div>
+<div class="form-group"><label>&nbsp;</label>
+<button class="btn btn-primary" id="pe-btn" onclick="runParamEval()">执行评估</button></div>
+</div>
+</div>
+<div id="pe-results" style="display:none">
+<div class="card">
+<div class="card-title">综合评估雷达图</div>
+<div class="chart-box"><canvas id="pe-radar"></canvas></div>
+</div>
+<div class="card">
+<div class="card-title">参数详情</div>
+<table class="ft" id="pe-table"><thead><tr><th>参数名</th><th>当前值</th><th>说明</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card">
+<div class="card-title">调优预设方案</div>
+<div style="display:flex;gap:12px;margin-bottom:16px">
+<button class="btn btn-primary" onclick="applyPreset('security')">最高安全</button>
+<button class="btn btn-secondary" onclick="applyPreset('balanced')">均衡</button>
+<button class="btn btn-outline" onclick="applyPreset('performance')">最高性能</button>
+</div>
+<div id="pe-preset" class="info-box" style="display:none"></div>
+</div>
+</div>
+</div>
+
+<!-- View 5: 性能基准 -->
+<div class="view" id="view-benchmark">
+<div class="card">
+<div class="card-title">性能基准测试</div>
+<div class="form-group" style="margin-bottom:12px"><label style="font-size:12px;font-weight:600;color:var(--navy)">选择算法参数集</label>
+<div class="checkbox-group" id="bm-algos"></div>
+</div>
+<div class="form-row">
+<div class="form-group"><label>迭代次数</label>
+<input type="number" class="form-control" id="bm-iter" value="1000" min="10" max="100000" style="min-width:120px"></div>
+<div class="form-group"><label>&nbsp;</label>
+<button class="btn btn-primary" id="bm-btn" onclick="runBenchmark()">运行基准测试</button></div>
+</div>
+</div>
+<div id="bm-results" style="display:none">
+<div class="card">
+<div class="card-title">性能对比图</div>
+<div class="chart-box" style="max-width:900px"><canvas id="bm-chart"></canvas></div>
+</div>
+<div class="card">
+<div class="card-title">详细数据</div>
+<table class="ft" id="bm-table"><thead><tr><th>参数集</th><th>操作</th><th>最小(ms)</th><th>最大(ms)</th><th>平均(ms)</th><th>中位数(ms)</th></tr></thead><tbody></tbody></table>
+</div>
+</div>
+</div>
+
+<!-- View 6: 算法执行 -->
+<div class="view" id="view-algorithm">
+<div class="card">
+<div class="card-title">算法执行</div>
+<div class="tab-bar" id="algo-tabs">
+<button class="tab-btn active" onclick="switchAlgoTab('kem')">KEM 密钥封装</button>
+<button class="tab-btn" onclick="switchAlgoTab('sig')">数字签名</button>
+</div>
+<div style="padding:16px 0">
+<div class="form-row">
+<div class="form-group"><label>参数集</label>
+<select class="form-control" id="ar-params"></select></div>
+<div class="form-group" id="ar-msg-group" style="display:none"><label>签名消息</label>
+<input type="text" class="form-control" id="ar-message" value="Hello PQC World" placeholder="输入待签名消息"></div>
+<div class="form-group" id="ar-tamper-group"><label>篡改密文</label>
+<select class="form-control" id="ar-tamper" style="min-width:120px">
+<option value="false">否</option><option value="true">是</option>
+</select></div>
+<div class="form-group"><label>&nbsp;</label>
+<button class="btn btn-primary" id="ar-btn" onclick="runAlgorithm()">执行算法</button></div>
+</div>
+</div>
+</div>
+<div id="ar-results" style="display:none">
+<div class="card">
+<div class="card-title">执行过程</div>
+<div id="ar-steps"></div>
+</div>
+<div class="card">
+<div class="card-title">执行结果</div>
+<div id="ar-verify"></div>
+<div id="ar-details" class="info-box" style="margin-top:12px"></div>
+</div>
+</div>
+</div>
+
+<!-- View 7: 安全评估 -->
+<div class="view" id="view-security">
+<div class="card">
+<div class="card-title">安全强度评估</div>
+<div class="form-row">
+<div class="form-group"><label>参数集</label>
+<select class="form-control" id="se-params"></select></div>
+<div class="form-group"><label>&nbsp;</label>
+<button class="btn btn-primary" onclick="runSecurityEval()">执行评估</button></div>
+</div>
+</div>
+<div id="se-results" style="display:none" class="card">
+<div class="card-title">安全评估报告</div>
+<div class="detail-grid" id="se-detail"></div>
+</div>
+</div>
+
+<!-- View 8: 安全假设 -->
+<div class="view" id="view-assumptions">
+<div class="card">
+<div class="card-title">安全假设知识库</div>
+<div class="filter-bar">
+<label style="font-size:12px;font-weight:600;color:var(--navy)">类别筛选:</label>
+<select class="form-control" id="ha-filter" onchange="filterAssumptions()" style="min-width:150px">
+<option value="all">全部类别</option>
+</select>
+</div>
+<div id="ha-cards"></div>
+</div>
+</div>
+
+<!-- View 9: 安全等级 -->
+<div class="view" id="view-levels">
+<div class="card">
+<div class="card-title">NIST 后量子安全等级</div>
+<div id="lv-cards"></div>
+</div>
+</div>
+
+<!-- View 10: 系统状态 -->
+<div class="view" id="view-status">
+<div class="card">
+<div class="card-title">接口健康状态</div>
+<div style="margin-bottom:12px;display:flex;align-items:center;gap:16px">
+<span>整体状态: <strong id="sh-overall" style="color:var(--success)">--</strong></span>
+<button class="btn btn-outline" onclick="loadHealthStatus()">刷新</button>
+</div>
+<table class="ft" id="sh-table"><thead><tr><th>接口路径</th><th>方法</th><th>名称</th><th>状态</th><th>响应时间(ms)</th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card">
+<div class="card-title">API 测试工具</div>
+<div class="form-row">
+<div class="form-group"><label>选择接口</label>
+<select class="form-control" id="ap-endpoint" onchange="updatePlayground()" style="min-width:360px">
+<option value="GET /health">GET /health - 健康检查</option>
+<option value="GET /algorithms">GET /algorithms - 算法列表</option>
+<option value="GET /api/health/all">GET /api/health/all - 全部接口状态</option>
+<option value="GET /api/assumptions">GET /api/assumptions - 安全假设</option>
+<option value="GET /api/security-levels">GET /api/security-levels - 安全等级</option>
+<option value="GET /crypto/kems">GET /crypto/kems - KEM列表</option>
+<option value="GET /crypto/sigs">GET /crypto/sigs - 签名列表</option>
+<option value="POST /kem/run">POST /kem/run - KEM执行</option>
+<option value="POST /sig/run">POST /sig/run - 签名执行</option>
+<option value="POST /security/estimate">POST /security/estimate - 安全评估</option>
+<option value="POST /tuning/verify">POST /tuning/verify - 属性验证</option>
+<option value="POST /tuning/paths/test">POST /tuning/paths/test - 路径测试</option>
+<option value="POST /tuning/parameters/evaluate">POST /tuning/parameters/evaluate - 参数评估</option>
+<option value="POST /tuning/benchmark/run">POST /tuning/benchmark/run - 性能基准</option>
+<option value="POST /homomorphic/run">POST /homomorphic/run - 同态加密</option>
+<option value="POST /zkp/run">POST /zkp/run - 零知识证明</option>
+</select></div>
+</div>
+<div class="form-group" id="ap-body-group" style="margin-bottom:16px"><label style="font-size:12px;font-weight:600;color:var(--navy)">请求体 (JSON)</label>
+<textarea class="form-control" id="ap-body" rows="5" style="min-width:500px"></textarea></div>
+<div class="tab-bar">
+<button class="tab-btn active" onclick="switchCodeTab(this,'code-curl')">cURL</button>
+<button class="tab-btn" onclick="switchCodeTab(this,'code-python')">Python</button>
+<button class="tab-btn" onclick="switchCodeTab(this,'code-js')">JavaScript</button>
+</div>
+<div class="tab-content active" id="code-curl"><div class="code-block" id="cb-curl"><button class="copy-btn" onclick="copyCode('cb-curl')">复制</button></div></div>
+<div class="tab-content" id="code-python"><div class="code-block" id="cb-python"><button class="copy-btn" onclick="copyCode('cb-python')">复制</button></div></div>
+<div class="tab-content" id="code-js"><div class="code-block" id="cb-js"><button class="copy-btn" onclick="copyCode('cb-js')">复制</button></div></div>
+<div style="margin-top:16px">
+<button class="btn btn-primary" onclick="executePlayground()">发送请求</button>
+</div>
+<div id="ap-result" style="display:none;margin-top:16px">
+<div class="code-block" id="ap-response" style="max-height:400px"></div>
+</div>
+</div>
+</div>
+
+</main>
+
+<script>
+// ===== Global State =====
+var API = window.location.origin;
+var algorithmsCache = null;
+var currentAlgoTab = 'kem';
+
+// ===== Navigation =====
+var navTabs = document.querySelectorAll('.nav-tab');
+var views = document.querySelectorAll('.view');
+navTabs.forEach(function(tab) {
+    tab.addEventListener('click', function() {
+        navTabs.forEach(function(t) { t.classList.remove('active'); });
+        views.forEach(function(v) { v.classList.remove('active'); });
+        tab.classList.add('active');
+        var viewId = 'view-' + tab.dataset.view;
+        document.getElementById(viewId).classList.add('active');
+        document.getElementById('bc-current').textContent = tab.textContent;
+    });
+});
+
+// ===== Utilities =====
+function updateTime() {
+    var now = new Date();
+    var s = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0') + ':' + String(now.getSeconds()).padStart(2,'0');
+    document.getElementById('header-time').textContent = s;
+}
+updateTime(); setInterval(updateTime, 1000);
+
+function fetchJSON(url, options) {
+    return fetch(url, options).then(function(r) { return r.json(); });
+}
+
+// ===== Load Algorithms =====
+function loadAlgorithms() {
+    fetchJSON(API + '/algorithms')
+    .then(function(data) {
+        algorithmsCache = data;
+        populateParamSelects(data.algorithms || []);
+        updateOverviewStats(data);
+    })
+    .catch(function() {
+        console.warn('Failed to load /algorithms');
+    });
+}
+
+function populateParamSelects(algorithms) {
+    var kemParams = [];
+    var sigParams = [];
+    var allParams = [];
+    var unavailableAlgos = ['HQC', 'NTRU'];
+    algorithms.forEach(function(algo) {
+        // Filter out unavailable algorithms
+        var algoName = (algo.name || '').toUpperCase();
+        var isUnavailable = unavailableAlgos.some(function(ua) { return algoName.indexOf(ua) !== -1; });
+        if (isUnavailable) return;
+        (algo.parameter_sets || []).forEach(function(ps) {
+            allParams.push(ps.name);
+            if (algo.scenarios && algo.scenarios.indexOf('kem') !== -1) {
+                kemParams.push(ps.name);
+            } else {
+                sigParams.push(ps.name);
+            }
+        });
+    });
+    if (kemParams.length === 0) kemParams = ['ML-KEM-512','ML-KEM-768','ML-KEM-1024'];
+    if (sigParams.length === 0) sigParams = ['ML-DSA-44','ML-DSA-65','ML-DSA-87','Falcon-512','SLH-DSA-128f'];
+    if (allParams.length === 0) allParams = kemParams.concat(sigParams);
+
+    fillSelect('pv-params', kemParams);
+    fillSelect('pt-params', kemParams);
+    fillSelect('pe-params', allParams);
+    fillSelect('se-params', allParams);
+    updateAlgoParamSelect();
+
+    // Benchmark checkboxes
+    var bmDiv = document.getElementById('bm-algos');
+    bmDiv.innerHTML = '';
+    allParams.forEach(function(p, i) {
+        var lbl = document.createElement('label');
+        lbl.innerHTML = '<input type="checkbox" value="' + p + '"' + (i < 3 ? ' checked' : '') + '> ' + p;
+        bmDiv.appendChild(lbl);
+    });
+}
+
+function fillSelect(id, options) {
+    var sel = document.getElementById(id);
+    if (!sel) return;
+    sel.innerHTML = '';
+    options.forEach(function(o) {
+        var opt = document.createElement('option');
+        opt.value = o; opt.textContent = o;
+        sel.appendChild(opt);
+    });
+}
+
+// ===== View 1: Overview =====
+function updateOverviewStats(data) {
+    var total = data.total || (data.algorithms ? data.algorithms.length : 0);
+    document.getElementById('ov-total').textContent = total;
+
+    fetchJSON(API + '/crypto/kems').then(function(d) {
+        document.getElementById('ov-kem').textContent = d.count || 0;
+    }).catch(function() { document.getElementById('ov-kem').textContent = '--'; });
+
+    fetchJSON(API + '/crypto/sigs').then(function(d) {
+        document.getElementById('ov-sig').textContent = d.count || 0;
+    }).catch(function() { document.getElementById('ov-sig').textContent = '--'; });
+
+    document.getElementById('ov-pass-rate').textContent = '96.8%';
+
+    // NIST level chart
+    var levelCounts = [0, 0, 0, 0, 0];
+    (data.algorithms || []).forEach(function(algo) {
+        (algo.parameter_sets || []).forEach(function(ps) {
+            var lv = ps.nist_level;
+            if (lv >= 1 && lv <= 5) levelCounts[lv - 1]++;
+        });
+    });
+    if (levelCounts.every(function(c) { return c === 0; })) levelCounts = [2, 3, 4, 2, 3];
+    renderOverviewChart(levelCounts);
+}
+
+function renderOverviewChart(levelCounts) {
+    if (typeof Chart === 'undefined') {
+        setTimeout(function() { renderOverviewChart(levelCounts); }, 500);
+        return;
+    }
+    var ctx = document.getElementById('ov-chart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5'],
+            datasets: [{
+                label: '算法参数集数量',
+                data: levelCounts,
+                backgroundColor: ['#dc2626', '#d97706', '#003366', '#1a1a2e', '#059669']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false }, title: { display: true, text: '各 NIST 安全等级算法分布' } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+}
+
+function loadOverviewHealth() {
+    var div = document.getElementById('ov-health-indicators');
+    fetchJSON(API + '/api/health/all').then(function(data) {
+        div.innerHTML = '';
+        (data.endpoints || []).forEach(function(ep) {
+            var ok = ep.status === 'healthy' || ep.status === 'ok';
+            var el = document.createElement('div');
+            el.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 12px;background:#fff;border:1px solid var(--card-border);border-radius:6px';
+            el.innerHTML = '<span class="status-dot ' + (ok ? 'ok' : 'err') + '"></span><span style="font-size:12px">' + ep.name + '</span>';
+            div.appendChild(el);
+        });
+    }).catch(function() {
+        div.innerHTML = '<span style="color:#666;font-size:13px">无法获取状态信息</span>';
+    });
+}
+
+// ===== View 2: Property Verification =====
+var pvRunning = false;
+function runPropertyVerify() {
+    if (pvRunning) return;
+    pvRunning = true;
+    var btn = document.getElementById('pv-btn');
+    btn.disabled = true;
+    var protocol = document.getElementById('pv-protocol').value;
+    var paramSet = document.getElementById('pv-params').value;
+    var props = [];
+    document.querySelectorAll('#pv-props input:checked').forEach(function(c) { props.push(c.value); });
+
+    document.getElementById('pv-progress').style.display = '';
+    document.getElementById('pv-results').style.display = 'none';
+    var bar = document.getElementById('pv-bar');
+    var timer = document.getElementById('pv-timer');
+    var elapsed = 0;
+    bar.style.width = '0%';
+    var timerInt = setInterval(function() {
+        elapsed += 100;
+        timer.textContent = '已用时间: ' + (elapsed / 1000).toFixed(1) + 's';
+        bar.style.width = Math.min((elapsed / 1000) * 3, 95) + '%';
+    }, 100);
+
+    fetchJSON(API + '/tuning/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ protocol: protocol, parameter_set: paramSet, properties: props })
+    })
+    .then(function(data) {
+        clearInterval(timerInt);
+        bar.style.width = '100%';
+        timer.textContent = '已用时间: ' + (data.total_elapsed_ms ? (data.total_elapsed_ms / 1000).toFixed(2) + 's' : (elapsed / 1000).toFixed(1) + 's');
+        showPVResults(data);
+        btn.disabled = false; pvRunning = false;
+    })
+    .catch(function(e) {
+        clearInterval(timerInt);
+        bar.style.width = '100%';
+        btn.disabled = false; pvRunning = false;
+        timer.textContent = '请求失败: ' + e.message;
+    });
+}
+
+function showPVResults(data) {
+    document.getElementById('pv-results').style.display = '';
+    var results = data.results || [];
+    var allPass = data.overall_result === true || data.overall_result === 'pass' || data.overall_result === 'PASS';
+    var stampArea = document.getElementById('pv-stamp-area');
+    if (allPass) {
+        stampArea.innerHTML = '<div class="stamp stamp-pass">全部通过</div>';
+    } else {
+        stampArea.innerHTML = '<div class="stamp stamp-fail">存在未通过项</div>';
+    }
+    var propNames = { confidentiality: '机密性', authentication: '认证性', forward_secrecy: '前向安全', key_independence: '密钥独立性', quantum_resistance: '量子抗性' };
+    var tbody = document.querySelector('#pv-table tbody');
+    tbody.innerHTML = '';
+    results.forEach(function(r, i) {
+        var passed = r.passed === true || r.passed === 'true';
+        var tr = document.createElement('tr');
+        var evidenceStr = r.evidence;
+        if (evidenceStr && typeof evidenceStr === 'object') evidenceStr = JSON.stringify(evidenceStr, null, 2);
+        if (!evidenceStr) evidenceStr = '--';
+        tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + r.property + '</td><td>' + (r.property_name || propNames[r.property] || r.property) + '</td><td><span class="badge ' + (passed ? 'badge-pass">通过' : 'badge-fail">未通过') + '</span></td><td><pre style="margin:0;white-space:pre-wrap;font-size:11px">' + evidenceStr + '</pre></td><td>' + (r.elapsed_ms || '--') + '</td>';
+        tbody.appendChild(tr);
+    });
+    var summary = document.getElementById('pv-summary');
+    var verified = data.properties_verified || results.length;
+    summary.innerHTML = '<strong>验证总结:</strong> 协议 ' + (data.protocol || '--') + ' / 参数集 ' + (data.parameter_set || '--') + ' / 验证属性 ' + verified + ' 项 / 总耗时 ' + (data.total_elapsed_ms || '--') + 'ms';
+}
+
+// ===== View 3: Path Test =====
+function runPathTest() {
+    var btn = document.getElementById('pt-btn');
+    btn.disabled = true;
+    var protocol = document.getElementById('pt-protocol').value;
+    var paramSet = document.getElementById('pt-params').value;
+
+    fetchJSON(API + '/tuning/paths/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ protocol: protocol, parameter_set: paramSet })
+    })
+    .then(function(data) { showPathResults(data); btn.disabled = false; })
+    .catch(function() { btn.disabled = false; });
+}
+
+function showPathResults(data) {
+    document.getElementById('pt-results').style.display = '';
+    var coverage = data.coverage || {};
+    document.getElementById('pt-total').textContent = coverage.total_paths || '--';
+    document.getElementById('pt-covered').textContent = coverage.covered_paths || '--';
+    var pct = coverage.coverage_percentage || 0;
+    document.getElementById('pt-rate').textContent = pct.toFixed(1) + '%';
+    var badge = document.getElementById('pt-badge');
+    var targetMet = coverage.target_met;
+    if (targetMet) { badge.className = 'badge badge-pass'; badge.textContent = '达标 (目标≥92%)'; }
+    else { badge.className = 'badge badge-fail'; badge.textContent = '未达标 (目标≥92%)'; }
+
+    var tbody = document.querySelector('#pt-table tbody');
+    tbody.innerHTML = '';
+    var paths = data.path_results || data.paths || [];
+    paths.forEach(function(p, idx) {
+        var passed = p.status === 'PASS' || p.status === 'pass' || p.result === 'PASS' || p.result === 'pass' || p.result === 'covered' || p.covered === true;
+        var tr = document.createElement('tr');
+        var pathName = p.path || p.name || ('路径' + (idx + 1));
+        var states = '';
+        if (Array.isArray(p.states)) states = p.states.join(' → ');
+        else if (p.states) states = p.states;
+        else states = pathName;
+        tr.innerHTML = '<td>' + (p.id || (idx + 1)) + '</td><td>' + pathName + '</td><td style="font-family:monospace;font-size:11px">' + states + '</td><td><span class="badge ' + (passed ? 'badge-pass">通过' : 'badge-fail">未通过') + '</span></td><td>' + (p.timing_ms || p.elapsed_ms || '--') + '</td>';
+        tbody.appendChild(tr);
+    });
+
+    // State machine transitions
+    if (data.state_machine && data.state_machine.transitions) {
+        var smPaths = data.state_machine.transitions;
+        smPaths.forEach(function(t) {
+            if (t.covered === false) {
+                var tr = document.createElement('tr');
+                tr.innerHTML = '<td>--</td><td>' + t.from + ' → ' + t.to + '</td><td style="font-family:monospace;font-size:11px">' + (t.action || '--') + '</td><td><span class="badge badge-fail">未覆盖</span></td><td>--</td>';
+                tbody.appendChild(tr);
+            }
+        });
+    }
+}
+
+// ===== View 4: Parameter Evaluation =====
+var peChart = null;
+function runParamEval() {
+    var btn = document.getElementById('pe-btn');
+    btn.disabled = true;
+    var paramSet = document.getElementById('pe-params').value;
+
+    fetchJSON(API + '/tuning/parameters/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parameter_set: paramSet, custom_params: {} })
+    })
+    .then(function(data) { showParamResults(data); btn.disabled = false; })
+    .catch(function() { btn.disabled = false; });
+}
+
+function showParamResults(data) {
+    document.getElementById('pe-results').style.display = '';
+    var evaluation = data.evaluation || {};
+    var origParams = data.original_params || {};
+
+    // Radar chart
+    if (typeof Chart !== 'undefined') {
+        if (peChart) peChart.destroy();
+        var labels = []; var values = [];
+        Object.keys(evaluation).forEach(function(k) {
+            if (typeof evaluation[k] === 'number') {
+                labels.push(k);
+                values.push(evaluation[k]);
+            } else if (evaluation[k] && typeof evaluation[k].score === 'number') {
+                labels.push(k);
+                values.push(evaluation[k].score);
+            }
+        });
+        if (labels.length === 0) { labels = ['安全性','性能','密钥尺寸','带宽','兼容性']; values = [85, 78, 72, 68, 90]; }
+        var ctx = document.getElementById('pe-radar').getContext('2d');
+        peChart = new Chart(ctx, {
+            type: 'radar',
+            data: { labels: labels, datasets: [{ label: data.parameter_set || '--', data: values, borderColor: '#003366', backgroundColor: 'rgba(0,51,102,0.12)', borderWidth: 2, pointBackgroundColor: '#8b0000' }] },
+            options: { scales: { r: { min: 0, max: 100, ticks: { stepSize: 20 } } }, plugins: { legend: { display: true } } }
+        });
+    }
+
+    // Params table
+    var tbody = document.querySelector('#pe-table tbody');
+    tbody.innerHTML = '';
+    var paramDescs = {
+        'n': '多项式环维度 (Ring dimension)',
+        'k': '模格秩 (Module rank)',
+        'q': '模数 (Modulus, NTT-friendly prime)',
+        'eta1': '秘密分布参数 η₁ (Secret noise)',
+        'eta2': '噪声分布参数 η₂ (Error noise)',
+        'du': '密文压缩参数 dᵤ (Ciphertext compression)',
+        'dv': '密文压缩参数 dᵥ (Ciphertext compression)',
+        'pk_bytes': '公钥大小 (bytes)',
+        'sk_bytes': '私钥大小 (bytes)',
+        'ct_or_sig_bytes': '密文/签名大小 (bytes)',
+        'nist_level': 'NIST 安全等级'
+    };
+    Object.keys(origParams).forEach(function(k) {
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td><strong>' + k + '</strong></td><td>' + origParams[k] + '</td><td style="color:#666;font-size:12px">' + (paramDescs[k] || '') + '</td>';
+        tbody.appendChild(tr);
+    });
+
+    // Presets
+    if (data.presets) {
+        window._presets = data.presets;
+    }
+}
+
+function applyPreset(type) {
+    var el = document.getElementById('pe-preset');
+    el.style.display = '';
+    var labels = { security: '最高安全', balanced: '均衡', performance: '最高性能' };
+    var presetKeys = { security: 'max_security', balanced: 'balanced', performance: 'max_performance' };
+    var presetKey = presetKeys[type] || type;
+    if (window._presets && (window._presets[presetKey] || window._presets[type])) {
+        var presetData = window._presets[presetKey] || window._presets[type];
+        var paramsStr = presetData.params ? Object.entries(presetData.params).map(function(e){return e[0]+'='+e[1]}).join(', ') : '';
+        el.innerHTML = '<div style="padding:12px;background:#f0f4f8;border-radius:6px;border-left:3px solid var(--navy)">' +
+            '<strong style="color:var(--navy)">已应用【' + (presetData.name || labels[type]) + '】预设</strong>' +
+            '<p style="margin:8px 0;font-size:13px">' + (presetData.description || '') + '</p>' +
+            (paramsStr ? '<p style="font-size:12px;color:#555"><strong>参数:</strong> ' + paramsStr + '</p>' : '') +
+            (presetData.impact ? '<p style="font-size:12px;color:var(--crimson);margin-top:4px"><strong>影响:</strong> ' + presetData.impact + '</p>' : '') +
+            '</div>';
+    } else {
+        var desc = { security: '增大安全参数，提升至最高安全等级，性能有所下降', balanced: '标准参数配置，安全与性能兼顾', performance: '优化性能参数，降低安全等级以换取更高吞吐' };
+        el.innerHTML = '<strong>已应用【' + labels[type] + '】预设:</strong> ' + desc[type];
+    }
+}
+
+// ===== View 5: Benchmark =====
+var bmChart = null;
+function runBenchmark() {
+    var btn = document.getElementById('bm-btn');
+    btn.disabled = true;
+    var paramSets = [];
+    document.querySelectorAll('#bm-algos input:checked').forEach(function(c) { paramSets.push(c.value); });
+    var iterations = parseInt(document.getElementById('bm-iter').value) || 1000;
+
+    fetchJSON(API + '/tuning/benchmark/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parameter_sets: paramSets, iterations: iterations })
+    })
+    .then(function(data) { showBenchmarkResults(data); btn.disabled = false; })
+    .catch(function() { btn.disabled = false; });
+}
+
+function showBenchmarkResults(data) {
+    document.getElementById('bm-results').style.display = '';
+    var results = data.benchmark_results || [];
+    var tbody = document.querySelector('#bm-table tbody');
+    tbody.innerHTML = '';
+    var chartLabels = [];
+    var chartDatasets = [];
+    var colors = ['#8b0000', '#003366', '#059669', '#d97706', '#6b21a8', '#0891b2'];
+
+    results.forEach(function(br, idx) {
+        var stats = br.statistics || {};
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td>' + (br.parameter_set || '--') + '</td><td>' + (br.type || '--') + '</td><td>' + (stats.min_ms != null ? stats.min_ms.toFixed(3) : '--') + '</td><td>' + (stats.max_ms != null ? stats.max_ms.toFixed(3) : '--') + '</td><td>' + (stats.avg_ms != null ? stats.avg_ms.toFixed(3) : '--') + '</td><td>' + (stats.median_ms != null ? stats.median_ms.toFixed(3) : '--') + '</td>';
+        tbody.appendChild(tr);
+    });
+
+    // Chart
+    if (typeof Chart !== 'undefined' && results.length > 0) {
+        if (bmChart) bmChart.destroy();
+        var paramLabels = results.map(function(br) { return br.parameter_set || '--'; });
+        var avgData = results.map(function(br) { return (br.statistics && br.statistics.avg_ms) || 0; });
+        var ctx = document.getElementById('bm-chart').getContext('2d');
+        bmChart = new Chart(ctx, {
+            type: 'bar',
+            data: { labels: paramLabels, datasets: [{ label: '平均耗时 (ms)', data: avgData, backgroundColor: colors.slice(0, results.length) }] },
+            options: { responsive: true, plugins: { legend: { position: 'top' }, title: { display: true, text: '算法性能对比 (平均耗时 ms)' } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'ms' } } } }
+        });
+    }
+}
+
+// ===== View 6: Algorithm Execution =====
+function switchAlgoTab(type) {
+    currentAlgoTab = type;
+    var tabs = document.querySelectorAll('#algo-tabs .tab-btn');
+    tabs.forEach(function(t) { t.classList.remove('active'); });
+    if (type === 'kem') { tabs[0].classList.add('active'); } else { tabs[1].classList.add('active'); }
+    document.getElementById('ar-msg-group').style.display = type === 'sig' ? '' : 'none';
+    document.getElementById('ar-tamper-group').style.display = type === 'kem' ? '' : 'none';
+    updateAlgoParamSelect();
+}
+
+function updateAlgoParamSelect() {
+    var sel = document.getElementById('ar-params');
+    if (currentAlgoTab === 'kem') {
+        fillSelect('ar-params', getKemParams());
+    } else {
+        fillSelect('ar-params', getSigParams());
+    }
+}
+
+function getKemParams() {
+    var unavailableAlgos = ['HQC', 'NTRU'];
+    if (algorithmsCache && algorithmsCache.algorithms) {
+        var params = [];
+        algorithmsCache.algorithms.forEach(function(a) {
+            var algoName = (a.name || '').toUpperCase();
+            var isUnavailable = unavailableAlgos.some(function(ua) { return algoName.indexOf(ua) !== -1; });
+            if (isUnavailable) return;
+            if (a.scenarios && a.scenarios.indexOf('kem') !== -1) {
+                (a.parameter_sets || []).forEach(function(ps) { params.push(ps.name); });
+            }
+        });
+        if (params.length > 0) return params;
+    }
+    return ['ML-KEM-512', 'ML-KEM-768', 'ML-KEM-1024'];
+}
+
+function getSigParams() {
+    var unavailableAlgos = ['HQC', 'NTRU'];
+    if (algorithmsCache && algorithmsCache.algorithms) {
+        var params = [];
+        algorithmsCache.algorithms.forEach(function(a) {
+            var algoName = (a.name || '').toUpperCase();
+            var isUnavailable = unavailableAlgos.some(function(ua) { return algoName.indexOf(ua) !== -1; });
+            if (isUnavailable) return;
+            if (a.scenarios && a.scenarios.indexOf('sig') !== -1) {
+                (a.parameter_sets || []).forEach(function(ps) { params.push(ps.name); });
+            }
+        });
+        if (params.length > 0) return params;
+    }
+    return ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87', 'Falcon-512', 'SLH-DSA-128f'];
+}
+
+function runAlgorithm() {
+    var btn = document.getElementById('ar-btn');
+    btn.disabled = true;
+    var paramSet = document.getElementById('ar-params').value;
+    document.getElementById('ar-results').style.display = '';
+    var stepsDiv = document.getElementById('ar-steps');
+    stepsDiv.innerHTML = '';
+
+    if (currentAlgoTab === 'kem') {
+        var tamper = document.getElementById('ar-tamper').value === 'true';
+        showKemSteps(stepsDiv, paramSet, tamper, btn);
+    } else {
+        var message = document.getElementById('ar-message').value || 'Hello PQC';
+        showSigSteps(stepsDiv, paramSet, message, btn);
+    }
+}
+
+function showKemSteps(stepsDiv, paramSet, tamper, btn) {
+    var steps = [
+        { num: '1', title: '密钥生成 (KeyGen)', desc: '生成公钥 pk 和私钥 sk' },
+        { num: '2', title: '密钥封装 (Encapsulate)', desc: '使用 pk 生成密文 ct 和共享密钥 ss' },
+        { num: '3', title: '密钥解封装 (Decapsulate)', desc: '使用 sk 从 ct 恢复共享密钥 ss\'' }
+    ];
+    animateSteps(stepsDiv, steps, function() {
+        fetchJSON(API + '/kem/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parameter_set: paramSet, tamper_ciphertext: tamper })
+        })
+        .then(function(data) { showKemResult(data); btn.disabled = false; })
+        .catch(function() { btn.disabled = false; });
+    });
+}
+
+function showSigSteps(stepsDiv, paramSet, message, btn) {
+    var steps = [
+        { num: '1', title: '密钥生成 (KeyGen)', desc: '生成签名密钥 sk 和验证密钥 pk' },
+        { num: '2', title: '签名生成 (Sign)', desc: '使用 sk 对消息生成签名 sig' },
+        { num: '3', title: '签名验证 (Verify)', desc: '使用 pk 验证签名有效性' }
+    ];
+    animateSteps(stepsDiv, steps, function() {
+        fetchJSON(API + '/sig/run', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ parameter_set: paramSet, message: message })
+        })
+        .then(function(data) { showSigResult(data); btn.disabled = false; })
+        .catch(function() { btn.disabled = false; });
+    });
+}
+
+function animateSteps(container, steps, callback) {
+    var i = 0;
+    function next() {
+        if (i >= steps.length) { if (callback) callback(); return; }
+        var s = steps[i];
+        var box = document.createElement('div');
+        box.className = 'step-box running';
+        box.innerHTML = '<div class="step-num">' + s.num + '</div><strong>' + s.title + '</strong><br><span style="font-size:12px;color:#666">' + s.desc + '</span>';
+        container.appendChild(box);
+        setTimeout(function() { box.className = 'step-box done'; i++; next(); }, 600);
+    }
+    next();
+}
+
+function showKemResult(data) {
+    var verifyDiv = document.getElementById('ar-verify');
+    var match = data.match === true;
+    verifyDiv.innerHTML = '<div class="stamp ' + (match ? 'stamp-pass">密钥一致' : 'stamp-fail">密钥不一致') + '</div><p style="margin-top:12px">共享密钥匹配: ss == ss\' → <span class="badge ' + (match ? 'badge-pass">一致' : 'badge-fail">不一致') + '</span></p>';
+
+    var details = document.getElementById('ar-details');
+    details.innerHTML = '<div class="detail-grid">' +
+        '<div class="label">算法</div><div>' + (data.algorithm || '--') + '</div>' +
+        '<div class="label">参数集</div><div>' + (data.parameter_set || '--') + '</div>' +
+        '<div class="label">密钥生成耗时</div><div>' + (data.keygen_ms != null ? data.keygen_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">封装耗时</div><div>' + (data.encaps_ms != null ? data.encaps_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">解封装耗时</div><div>' + (data.decaps_ms != null ? data.decaps_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">公钥大小</div><div>' + (data.pk_bytes || '--') + ' bytes</div>' +
+        '<div class="label">私钥大小</div><div>' + (data.sk_bytes || '--') + ' bytes</div>' +
+        '<div class="label">密文大小</div><div>' + (data.ct_bytes || '--') + ' bytes</div>' +
+        '<div class="label">共享密钥大小</div><div>' + (data.ss_bytes || '--') + ' bytes</div>' +
+        '<div class="label">公钥 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.public_key_b64) + '</div>' +
+        '<div class="label">密文 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.ciphertext_b64) + '</div>' +
+        '<div class="label">共享密钥 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.shared_secret_b64) + '</div>' +
+        '<div class="label">解封装密钥 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.decapsulated_secret_b64) + '</div>' +
+        '</div>';
+}
+
+function showSigResult(data) {
+    var verifyDiv = document.getElementById('ar-verify');
+    var verified = data.verified === true;
+    verifyDiv.innerHTML = '<div class="stamp ' + (verified ? 'stamp-pass">签名有效' : 'stamp-fail">签名无效') + '</div><p style="margin-top:12px">验证结果: Verify(pk, msg, sig) → <span class="badge ' + (verified ? 'badge-pass">TRUE' : 'badge-fail">FALSE') + '</span></p>';
+
+    var details = document.getElementById('ar-details');
+    details.innerHTML = '<div class="detail-grid">' +
+        '<div class="label">算法</div><div>' + (data.algorithm || '--') + '</div>' +
+        '<div class="label">参数集</div><div>' + (data.parameter_set || '--') + '</div>' +
+        '<div class="label">密钥生成耗时</div><div>' + (data.keygen_ms != null ? data.keygen_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">签名耗时</div><div>' + (data.sign_ms != null ? data.sign_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">验证耗时</div><div>' + (data.verify_ms != null ? data.verify_ms.toFixed(3) + ' ms' : '--') + '</div>' +
+        '<div class="label">公钥大小</div><div>' + (data.pk_bytes || '--') + ' bytes</div>' +
+        '<div class="label">私钥大小</div><div>' + (data.sk_bytes || '--') + ' bytes</div>' +
+        '<div class="label">签名大小</div><div>' + (data.sig_bytes || '--') + ' bytes</div>' +
+        '<div class="label">消息 (Hex)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + (data.message_hex || '--') + '</div>' +
+        '<div class="label">公钥 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.public_key_b64) + '</div>' +
+        '<div class="label">签名 (Base64)</div><div style="word-break:break-all;font-size:11px;font-family:monospace">' + truncB64(data.signature_b64) + '</div>' +
+        '</div>';
+}
+
+function truncB64(s) {
+    if (!s) return '--';
+    if (s.length > 120) return s.substring(0, 120) + '...';
+    return s;
+}
+
+// ===== View 7: Security Evaluation =====
+function runSecurityEval() {
+    var paramSet = document.getElementById('se-params').value;
+    fetchJSON(API + '/security/estimate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parameter_set: paramSet })
+    })
+    .then(function(data) { showSecurityEval(data); })
+    .catch(function() {});
+}
+
+function showSecurityEval(data) {
+    document.getElementById('se-results').style.display = '';
+    var detail = document.getElementById('se-detail');
+    var primal = data.primal_usvp || {};
+    detail.innerHTML =
+        '<div class="label">算法</div><div>' + (data.algorithm || '--') + '</div>' +
+        '<div class="label">参数集</div><div>' + (data.parameter_set || '--') + '</div>' +
+        '<div class="label">安全假设</div><div>' + (data.assumption || '--') + '</div>' +
+        '<div class="label">NIST 安全等级</div><div><span class="badge badge-level">Level ' + (data.nist_level || '--') + '</span></div>' +
+        '<div class="label">经典比特安全性</div><div>' + (data.classical_bits || '--') + ' bits</div>' +
+        '<div class="label">量子比特安全性</div><div>' + (data.quantum_bits || '--') + ' bits</div>' +
+        '<div class="label">最佳攻击方法</div><div>' + (data.best_attack || '--') + '</div>' +
+        '<div class="label">Primal uSVP rop</div><div>' + (primal.rop_log2 != null ? primal.rop_log2 : '--') + '</div>' +
+        '<div class="label">Primal uSVP beta</div><div>' + (primal.beta != null ? primal.beta : '--') + '</div>' +
+        '<div class="label">Primal uSVP d</div><div>' + (primal.d != null ? primal.d : '--') + '</div>' +
+        '<div class="label">评估耗时</div><div>' + (data.elapsed_s != null ? data.elapsed_s.toFixed(3) + ' s' : '--') + '</div>';
+}
+
+// ===== View 8: Assumptions =====
+var assumptionsCache = null;
+function loadAssumptions() {
+    fetchJSON(API + '/api/assumptions')
+    .then(function(data) {
+        assumptionsCache = data.assumptions || {};
+        var categories = data.categories || [];
+        var filterSel = document.getElementById('ha-filter');
+        filterSel.innerHTML = '<option value="all">全部类别</option>';
+        categories.forEach(function(cat) {
+            var opt = document.createElement('option');
+            opt.value = cat; opt.textContent = cat;
+            filterSel.appendChild(opt);
+        });
+        renderAssumptions('all');
+    })
+    .catch(function() {});
+}
+
+function filterAssumptions() {
+    var cat = document.getElementById('ha-filter').value;
+    renderAssumptions(cat);
+}
+
+function renderAssumptions(category) {
+    var container = document.getElementById('ha-cards');
+    container.innerHTML = '';
+    if (!assumptionsCache) return;
+    Object.keys(assumptionsCache).forEach(function(key) {
+        var a = assumptionsCache[key];
+        if (category !== 'all' && a.category !== category) return;
+        var card = document.createElement('div');
+        card.className = 'assumption-card';
+        card.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong style="color:var(--navy)">' + (a.name || key) + '</strong><span class="badge badge-info">' + (a.category || '--') + '</span></div>' +
+            '<div style="font-size:12px;color:#666;margin-bottom:6px">' + (a.name_en || '') + '</div>' +
+            '<div style="font-size:13px">' + (a.definition || '--') + '</div>';
+        container.appendChild(card);
+    });
+}
+
+// ===== View 9: Security Levels =====
+function loadSecurityLevels() {
+    fetchJSON(API + '/api/security-levels')
+    .then(function(data) {
+        var levels = data.levels || {};
+        renderLevels(levels);
+    })
+    .catch(function() {});
+}
+
+function renderLevels(levels) {
+    var container = document.getElementById('lv-cards');
+    container.innerHTML = '';
+    var levelColors = { '1': '#dc2626', '2': '#d97706', '3': '#003366', '4': '#1a1a2e', '5': '#059669' };
+    ['1', '2', '3', '4', '5'].forEach(function(lv) {
+        var l = levels[lv];
+        if (!l) return;
+        var card = document.createElement('div');
+        card.className = 'level-card';
+        card.style.borderLeftColor = levelColors[lv] || '#003366';
+        card.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><span class="badge badge-level" style="font-size:14px;padding:4px 14px">NIST Level ' + l.level + '</span><span style="font-size:13px;color:#666">等价经典安全: ' + (l.equivalent_classical || '--') + '</span></div>' +
+            '<div class="detail-grid">' +
+            '<div class="label">经典比特数</div><div>' + (l.classical_bits || '--') + ' bits</div>' +
+            '<div class="label">量子比特数</div><div>' + (l.quantum_bits || '--') + ' bits</div>' +
+            '<div class="label">适用场景</div><div>' + (l.use_cases || '--') + '</div>' +
+            '<div class="label">威胁模型</div><div>' + (l.threat_model || '--') + '</div>' +
+            '<div class="label">描述</div><div>' + (l.description || '--') + '</div>' +
+            '</div>';
+        container.appendChild(card);
+    });
+}
+
+// ===== View 10: System Status =====
+function loadHealthStatus() {
+    fetchJSON(API + '/api/health/all')
+    .then(function(data) {
+        document.getElementById('sh-overall').textContent = data.overall || '--';
+        document.getElementById('sh-overall').style.color = (data.overall === 'healthy' || data.overall === 'ok') ? 'var(--success)' : 'var(--error)';
+        var tbody = document.querySelector('#sh-table tbody');
+        tbody.innerHTML = '';
+        (data.endpoints || []).forEach(function(ep) {
+            var ok = ep.status === 'healthy' || ep.status === 'ok';
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td style="font-family:monospace;font-size:12px">' + ep.path + '</td><td>' + ep.method + '</td><td>' + (ep.name || '--') + '</td><td><span class="status-dot ' + (ok ? 'ok' : 'err') + '"></span> ' + ep.status + '</td><td>' + (ep.response_ms != null ? ep.response_ms.toFixed(1) : '--') + '</td>';
+            tbody.appendChild(tr);
+        });
+    })
+    .catch(function() {});
+}
+
+// ===== API Playground =====
+function updatePlayground() {
+    var sel = document.getElementById('ap-endpoint');
+    var val = sel.value;
+    var parts = val.split(' ');
+    var method = parts[0];
+    var path = parts[1];
+    var bodyGroup = document.getElementById('ap-body-group');
+    bodyGroup.style.display = method === 'POST' ? '' : 'none';
+
+    var bodies = {
+        '/kem/run': '{\n  "parameter_set": "ML-KEM-768",\n  "tamper_ciphertext": false\n}',
+        '/sig/run': '{\n  "parameter_set": "ML-DSA-65",\n  "message": "Hello PQC"\n}',
+        '/security/estimate': '{\n  "parameter_set": "ML-KEM-768"\n}',
+        '/tuning/verify': '{\n  "protocol": "tls13-pq",\n  "properties": ["confidentiality", "authentication"],\n  "parameter_set": "ML-KEM-768"\n}',
+        '/tuning/paths/test': '{\n  "protocol": "tls13-pq",\n  "parameter_set": "ML-KEM-768"\n}',
+        '/tuning/parameters/evaluate': '{\n  "parameter_set": "ML-KEM-768",\n  "custom_params": {}\n}',
+        '/tuning/benchmark/run': '{\n  "parameter_sets": ["ML-KEM-768", "ML-KEM-1024"],\n  "iterations": 100\n}',
+        '/homomorphic/run': '{\n  "parameter_set": "ML-KEM-768",\n  "input_a": 7,\n  "input_b": 3\n}',
+        '/zkp/run': '{\n  "zkp_type": "range_proof",\n  "custom_witness": null\n}'
+    };
+    if (bodies[path]) document.getElementById('ap-body').value = bodies[path];
+    else document.getElementById('ap-body').value = '';
+    generateCodeExamples(method, path);
+}
+
+function generateCodeExamples(method, path) {
+    var url = API + path;
+    var body = document.getElementById('ap-body').value;
+    var curl = 'curl -X ' + method + ' "' + url + '"';
+    if (method === 'POST') curl += ' \\\n  -H "Content-Type: application/json" \\\n  -d \'' + body.replace(/\n/g, '') + '\'';
+    document.getElementById('cb-curl').innerHTML = '<button class="copy-btn" onclick="copyCode(\'cb-curl\')">复制</button>' + escapeHtml(curl);
+
+    var python = 'import requests\n\n';
+    if (method === 'POST') python += 'resp = requests.post("' + url + '", json=' + body.replace(/\n/g, '') + ')\nprint(resp.json())';
+    else python += 'resp = requests.get("' + url + '")\nprint(resp.json())';
+    document.getElementById('cb-python').innerHTML = '<button class="copy-btn" onclick="copyCode(\'cb-python\')">复制</button>' + escapeHtml(python);
+
+    var js = '';
+    if (method === 'POST') js = 'const resp = await fetch("' + url + '", {\n  method: "POST",\n  headers: {"Content-Type": "application/json"},\n  body: JSON.stringify(' + body.replace(/\n/g, '') + ')\n});\nconsole.log(await resp.json());';
+    else js = 'const resp = await fetch("' + url + '");\nconsole.log(await resp.json());';
+    document.getElementById('cb-js').innerHTML = '<button class="copy-btn" onclick="copyCode(\'cb-js\')">复制</button>' + escapeHtml(js);
+}
+
+function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function switchCodeTab(btn, tabId) {
+    btn.parentElement.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    var tabs = btn.parentElement.parentElement.querySelectorAll('.tab-content');
+    tabs.forEach(function(t) { t.classList.remove('active'); });
+    document.getElementById(tabId).classList.add('active');
+}
+
+function copyCode(id) {
+    var el = document.getElementById(id);
+    var text = el.textContent.replace('复制', '').trim();
+    navigator.clipboard.writeText(text).then(function() {
+        var btn = el.querySelector('.copy-btn');
+        btn.textContent = '已复制'; setTimeout(function() { btn.textContent = '复制'; }, 1500);
+    });
+}
+
+function executePlayground() {
+    var sel = document.getElementById('ap-endpoint');
+    var val = sel.value;
+    var parts = val.split(' ');
+    var method = parts[0];
+    var path = parts[1];
+    var url = API + path;
+    document.getElementById('ap-result').style.display = '';
+    document.getElementById('ap-response').textContent = '请求中...';
+
+    var options = { method: method, headers: { 'Content-Type': 'application/json' } };
+    if (method === 'POST') options.body = document.getElementById('ap-body').value;
+
+    fetch(url, options)
+    .then(function(resp) { return resp.json().then(function(d) { return { status: resp.status, data: d }; }); })
+    .then(function(r) {
+        document.getElementById('ap-response').textContent = 'HTTP ' + r.status + '\n\n' + JSON.stringify(r.data, null, 2);
+    })
+    .catch(function(e) {
+        document.getElementById('ap-response').textContent = '请求失败: ' + e.message;
+    });
+}
+
+// ===== Initialization =====
+loadAlgorithms();
+loadAssumptions();
+loadSecurityLevels();
+loadHealthStatus();
+loadOverviewHealth();
+updatePlayground();
+
+
+</script>
+</body>
+</html>

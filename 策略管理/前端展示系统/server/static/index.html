@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>抗量子密码策略管理平台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" async></script>
+<style>
+:root {
+  --bg-white: #ffffff;
+  --bg-section: #f5f7fa;
+  --primary: #003366;
+  --secondary: #2563eb;
+  --accent-gold: #b8860b;
+  --accent-green: #059669;
+  --accent-red: #dc2626;
+  --text-primary: #1a1a2e;
+  --text-secondary: #4a5568;
+  --text-muted: #718096;
+  --border: #e2e8f0;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.05);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font-ui: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "Menlo", "Consolas", monospace;
+  --sidebar-width: 220px;
+  --header-height: 56px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--font-ui);
+  background: var(--bg-section);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.header {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: var(--header-height);
+  background: var(--bg-white);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 24px;
+  z-index: 100;
+}
+.header h1 { font-size: 18px; color: var(--primary); font-weight: 600; }
+.header .subtitle { font-size: 12px; color: var(--text-muted); margin-left: 12px; }
+.sidebar {
+  position: fixed; top: var(--header-height); left: 0; bottom: 0;
+  width: var(--sidebar-width);
+  background: var(--bg-white);
+  border-right: 1px solid var(--border);
+  padding: 16px 0;
+  overflow-y: auto;
+}
+.sidebar .nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 20px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: background 0.15s, color 0.15s;
+  border-left: 3px solid transparent;
+}
+.sidebar .nav-item:hover { background: var(--bg-section); color: var(--primary); }
+.sidebar .nav-item.active {
+  background: #eef4ff; color: var(--secondary);
+  border-left-color: var(--secondary); font-weight: 500;
+}
+.sidebar .nav-group { padding: 8px 20px 4px; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.main {
+  margin-left: var(--sidebar-width);
+  margin-top: var(--header-height);
+  padding: 24px;
+  height: calc(100vh - var(--header-height));
+  overflow-y: auto;
+}
+.card {
+  background: var(--bg-white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.card-title { font-size: 15px; font-weight: 600; color: var(--primary); margin-bottom: 12px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.stat-card { text-align: center; padding: 16px; background: var(--bg-section); border-radius: var(--radius-sm); }
+.stat-card .stat-value { font-size: 28px; font-weight: 700; color: var(--secondary); }
+.stat-card .stat-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 16px;
+  border: none; border-radius: var(--radius-sm);
+  font-size: 13px; font-weight: 500;
+  cursor: pointer; transition: opacity 0.15s;
+}
+.btn:hover { opacity: 0.85; }
+.btn-primary { background: var(--secondary); color: #fff; }
+.btn-success { background: var(--accent-green); color: #fff; }
+.btn-warning { background: var(--accent-gold); color: #fff; }
+.btn-danger { background: var(--accent-red); color: #fff; }
+.btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-secondary); }
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+.form-group input, .form-group select, .form-group textarea {
+  width: 100%; padding: 8px 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 13px; font-family: var(--font-ui);
+  outline: none; transition: border-color 0.15s;
+}
+.form-group input:focus, .form-group select:focus { border-color: var(--secondary); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+th { background: var(--bg-section); font-weight: 500; color: var(--text-secondary); font-size: 12px; }
+.badge {
+  display: inline-block; padding: 2px 8px;
+  border-radius: 10px; font-size: 11px; font-weight: 500;
+}
+.badge-blue { background: #dbeafe; color: #1d4ed8; }
+.badge-green { background: #d1fae5; color: #065f46; }
+.badge-gold { background: #fef3c7; color: #92400e; }
+.badge-red { background: #fee2e2; color: #991b1b; }
+.result-box {
+  background: var(--bg-section); border-radius: var(--radius-sm);
+  padding: 16px; margin-top: 12px; font-family: var(--font-mono); font-size: 12px;
+  white-space: pre-wrap; word-break: break-all; max-height: 400px; overflow-y: auto;
+}
+.level-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  font-size: 12px; font-weight: 700; color: #fff;
+}
+.level-1 { background: #60a5fa; }
+.level-2 { background: #34d399; }
+.level-3 { background: #fbbf24; }
+.level-4 { background: #f97316; }
+.level-5 { background: #ef4444; }
+.tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.tab-btn {
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  border: none; background: none; color: var(--text-muted);
+  border-bottom: 2px solid transparent; transition: all 0.15s;
+}
+.tab-btn.active { color: var(--secondary); border-bottom-color: var(--secondary); font-weight: 500; }
+.step-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.step-icon {
+  width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+}
+.step-icon.running { background: #dbeafe; color: var(--secondary); }
+.step-icon.complete { background: #d1fae5; color: var(--accent-green); }
+.step-icon.error { background: #fee2e2; color: var(--accent-red); }
+.step-content { flex: 1; }
+.step-title { font-size: 13px; font-weight: 500; }
+.step-detail { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.loading { text-align: center; padding: 40px; color: var(--text-muted); }
+.chart-container { position: relative; height: 260px; margin: 12px 0; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>抗量子密码策略管理平台</h1>
+  <span class="subtitle">Post-Quantum Cryptography Policy Platform</span>
+</div>
+<div class="sidebar" id="sidebar"></div>
+<div class="main" id="main"></div>
+<script>
+const NAV_ITEMS = [
+  {group:'核心功能', items:[
+    {id:'dashboard', icon:'📊', label:'仪表盘'},
+    {id:'constraint', icon:'🔧', label:'约束模型生成'},
+    {id:'rules', icon:'📋', label:'策略规则查询'},
+    {id:'optimize', icon:'⚡', label:'算法优选'},
+    {id:'recommend', icon:'💡', label:'智能推荐'},
+    {id:'policy-update', icon:'🔄', label:'策略更新'},
+  ]},
+  {group:'算法演示', items:[
+    {id:'demo', icon:'🧪', label:'算法演示'},
+    {id:'playground', icon:'🎮', label:'综合实验'},
+  ]},
+  {group:'知识库', items:[
+    {id:'assumptions', icon:'🔐', label:'安全假设'},
+    {id:'levels', icon:'🛡️', label:'安全等级'},
+  ]},
+  {group:'系统', items:[
+    {id:'health', icon:'💚', label:'健康检查'},
+  ]},
+];
+
+let currentView = 'dashboard';
+let algorithmsCache = null;
+
+function renderSidebar() {
+  const sb = document.getElementById('sidebar');
+  let html = '';
+  NAV_ITEMS.forEach(g => {
+    html += `<div class="nav-group">${g.group}</div>`;
+    g.items.forEach(it => {
+      html += `<div class="nav-item ${it.id===currentView?'active':''}" onclick="navigate('${it.id}')">${it.icon} ${it.label}</div>`;
+    });
+  });
+  sb.innerHTML = html;
+}
+
+function navigate(view) {
+  currentView = view;
+  renderSidebar();
+  renderView();
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function loadAlgorithms() {
+  if (algorithmsCache) return algorithmsCache;
+  const data = await api('/algorithms');
+  algorithmsCache = data.algorithms || [];
+  return algorithmsCache;
+}
+
+function renderView() {
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading">加载中...</div>';
+  const views = {dashboard:viewDashboard, constraint:viewConstraint, rules:viewRules, optimize:viewOptimize, recommend:viewRecommend, 'policy-update':viewPolicyUpdate, demo:viewDemo, assumptions:viewAssumptions, levels:viewLevels, health:viewHealth, playground:viewPlayground};
+  (views[currentView] || viewDashboard)();
+}
+
+async function viewDashboard() {
+  const main = document.getElementById('main');
+  try {
+    const algos = await loadAlgorithms();
+    const kemAlgos = algos.filter(a => a.scenarios && a.scenarios.includes('kem'));
+    const sigAlgos = algos.filter(a => a.scenarios && a.scenarios.includes('signature'));
+    const assumptionMap = {};
+    algos.forEach(a => { (a.assumptions||[]).forEach(as => { assumptionMap[as] = (assumptionMap[as]||0)+1; }); });
+    const levelMap = {};
+    algos.forEach(a => { (a.parameter_sets||[]).forEach(ps => { const l = ps.nist_level; levelMap[l] = (levelMap[l]||0)+1; }); });
+
+    main.innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card"><div class="stat-value">${algos.length}</div><div class="stat-label">算法总数</div></div>
+        <div class="stat-card"><div class="stat-value">${kemAlgos.length}</div><div class="stat-label">KEM 算法</div></div>
+        <div class="stat-card"><div class="stat-value">${sigAlgos.length}</div><div class="stat-label">签名算法</div></div>
+        <div class="stat-card"><div class="stat-value">${Object.keys(assumptionMap).length}</div><div class="stat-label">安全假设</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">安全假设分布</div>
+          <div class="chart-container"><canvas id="chartAssumptions"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">NIST 安全等级分布</div>
+          <div class="chart-container"><canvas id="chartLevels"></canvas></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">NIST 安全等级概览</div>
+        <div class="grid-3" id="levelCards"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">算法列表</div>
+        <table><thead><tr><th>名称</th><th>场景</th><th>假设</th><th>参数集数</th></tr></thead>
+        <tbody>${algos.map(a=>`<tr><td>${a.name}</td><td>${(a.scenarios||[]).join(', ')}</td><td>${(a.assumptions||[]).join(', ')}</td><td>${(a.parameter_sets||[]).length}</td></tr>`).join('')}</tbody></table>
+      </div>`;
+
+    renderLevelCards(levelMap);
+    waitForChart(() => {
+      renderDoughnut('chartAssumptions', Object.keys(assumptionMap), Object.values(assumptionMap));
+      renderBar('chartLevels', Object.keys(levelMap).map(l=>'Level '+l), Object.values(levelMap));
+    });
+  } catch(e) { main.innerHTML = `<div class="card"><p>加载失败: ${e.message}</p></div>`; }
+}
+
+function renderLevelCards(levelMap) {
+  const el = document.getElementById('levelCards');
+  if (!el) return;
+  el.innerHTML = [1,2,3,4,5].map(l => `
+    <div class="stat-card">
+      <div class="level-badge level-${l}">${l}</div>
+      <div class="stat-value" style="font-size:20px;margin-top:8px">${levelMap[l]||0}</div>
+      <div class="stat-label">参数集</div>
+    </div>`).join('');
+}
+
+function waitForChart(fn) {
+  if (typeof Chart !== 'undefined') { fn(); return; }
+  let tries = 0;
+  const iv = setInterval(() => {
+    tries++;
+    if (typeof Chart !== 'undefined') { clearInterval(iv); fn(); }
+    else if (tries > 50) clearInterval(iv);
+  }, 200);
+}
+
+function renderDoughnut(id, labels, data) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  new Chart(ctx, {type:'doughnut', data:{labels, datasets:[{data, backgroundColor:['#2563eb','#059669','#b8860b','#dc2626','#7c3aed','#0891b2','#ea580c','#4f46e5','#16a34a','#ca8a04']}]}, options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right',labels:{font:{size:11}}}}}});
+}
+
+function renderBar(id, labels, data) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  new Chart(ctx, {type:'bar', data:{labels, datasets:[{label:'参数集数量', data, backgroundColor:'#2563eb'}]}, options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}}}});
+}
+
+async function viewConstraint() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">约束模型生成</div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group"><label>应用场景</label><select id="cmScenario"><option value="kem">KEM 密钥封装</option><option value="signature">数字签名</option><option value="ake">认证密钥交换</option><option value="general">通用</option></select></div>
+          <div class="form-group"><label>目标 NIST 等级</label><select id="cmLevel"><option value="1">Level 1</option><option value="2">Level 2</option><option value="3" selected>Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option></select></div>
+          <div class="form-group"><label>安全权重 (0-1)</label><input type="number" id="cmSecW" value="0.4" min="0" max="1" step="0.1"></div>
+          <div class="form-group"><label>性能权重 (0-1)</label><input type="number" id="cmPerfW" value="0.3" min="0" max="1" step="0.1"></div>
+          <div class="form-group"><label>尺寸权重 (0-1)</label><input type="number" id="cmSizeW" value="0.3" min="0" max="1" step="0.1"></div>
+          <button class="btn btn-primary" onclick="runConstraint()">生成约束模型</button>
+        </div>
+        <div id="cmResult"></div>
+      </div>
+    </div>`;
+}
+
+async function runConstraint() {
+  const el = document.getElementById('cmResult');
+  el.innerHTML = '<div class="loading">生成中...</div>';
+  try {
+    const body = {
+      scenario: document.getElementById('cmScenario').value,
+      target_nist_level: parseInt(document.getElementById('cmLevel').value),
+      security_weight: parseFloat(document.getElementById('cmSecW').value),
+      performance_weight: parseFloat(document.getElementById('cmPerfW').value),
+      size_weight: parseFloat(document.getElementById('cmSizeW').value)
+    };
+    const data = await api('/policy/constraint-model/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    let html = `<div class="card-title">模型 ID: ${data.model_id}</div>`;
+    html += `<p style="font-size:12px;color:var(--text-muted)">生成耗时: ${data.generation_time_ms}ms</p>`;
+    if (data.constraints && data.constraints.length) {
+      html += `<table><thead><tr><th>类型</th><th>描述</th><th>值</th></tr></thead><tbody>`;
+      data.constraints.forEach(c => { html += `<tr><td><span class="badge badge-blue">${c.type}</span></td><td>${c.description}</td><td>${c.value}</td></tr>`; });
+      html += `</tbody></table>`;
+    }
+    if (data.applicable_algorithms && data.applicable_algorithms.length) {
+      html += `<div class="card-title" style="margin-top:16px">适用算法</div><table><thead><tr><th>算法</th><th>参数集</th><th>等级</th><th>评分</th></tr></thead><tbody>`;
+      data.applicable_algorithms.forEach(a => {
+        html += `<tr><td>${a.algorithm_name}</td><td>${a.parameter_set}</td><td><span class="level-badge level-${a.nist_level}">${a.nist_level}</span></td><td>${(a.score||0).toFixed(3)}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function viewRules() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">策略规则查询</div>
+      <div class="grid-3" style="margin-bottom:14px">
+        <div class="form-group"><label>关键词</label><input id="rKeyword" placeholder="搜索规则..."></div>
+        <div class="form-group"><label>类别</label><select id="rCategory"><option value="">全部</option><option value="algorithm">算法选择</option><option value="protocol">协议设计</option></select></div>
+        <div class="form-group"><label>场景</label><select id="rScenario"><option value="">全部</option><option value="kem">KEM</option><option value="signature">签名</option><option value="ake">AKE</option><option value="general">通用</option></select></div>
+      </div>
+      <button class="btn btn-primary" onclick="searchRules()">查询</button>
+      <div id="rulesResult" style="margin-top:16px"></div>
+    </div>`;
+  searchRules();
+}
+
+async function searchRules() {
+  const el = document.getElementById('rulesResult');
+  el.innerHTML = '<div class="loading">查询中...</div>';
+  try {
+    const kw = document.getElementById('rKeyword').value;
+    const cat = document.getElementById('rCategory').value;
+    const sc = document.getElementById('rScenario').value;
+    const data = await api(`/policy/rules?keyword=${encodeURIComponent(kw)}&category=${encodeURIComponent(cat)}&scenario=${encodeURIComponent(sc)}`);
+    const rules = data.rules || [];
+    if (!rules.length) { el.innerHTML = '<p>无匹配规则</p>'; return; }
+    let html = `<p style="font-size:12px;color:var(--text-muted);margin-bottom:8px">共 ${data.total} 条规则, 耗时 ${data.elapsed_ms}ms</p>`;
+    html += `<table><thead><tr><th>名称</th><th>类别</th><th>场景</th><th>安全等级</th><th>建议</th></tr></thead><tbody>`;
+    rules.forEach(r => {
+      const catBadge = {algorithm:'badge-blue',protocol:'badge-green',implementation:'badge-gold',migration:'badge-red'}[r.category]||'badge-blue';
+      html += `<tr><td><strong>${r.name}</strong><br><span style="font-size:11px;color:var(--text-muted)">${r.description||''}</span></td><td><span class="badge ${catBadge}">${r.category}</span></td><td>${r.scenario}</td><td><span class="level-badge level-${r.security_level}">${r.security_level}</span></td><td style="font-size:12px">${r.recommendation||''}</td></tr>`;
+    });
+    html += `</tbody></table>`;
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function viewOptimize() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">算法优选</div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group"><label>场景</label><select id="optScenario"><option value="kem">KEM</option><option value="signature">签名</option><option value="ake">AKE</option><option value="general">通用</option></select></div>
+          <div class="form-group"><label>目标 NIST 等级</label><select id="optLevel"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></div>
+          <div class="form-group"><label>安全权重</label><input type="number" id="optSecW" value="0.4" min="0" max="1" step="0.1"></div>
+          <div class="form-group"><label>性能权重</label><input type="number" id="optPerfW" value="0.3" min="0" max="1" step="0.1"></div>
+          <div class="form-group"><label>尺寸权重</label><input type="number" id="optSizeW" value="0.3" min="0" max="1" step="0.1"></div>
+          <div class="form-group"><label>最大结果数</label><input type="number" id="optMax" value="5" min="1" max="20"></div>
+          <button class="btn btn-primary" onclick="runOptimize()">执行优选</button>
+        </div>
+        <div id="optResult"></div>
+      </div>
+    </div>`;
+}
+
+async function runOptimize() {
+  const el = document.getElementById('optResult');
+  el.innerHTML = '<div class="loading">计算中...</div>';
+  try {
+    const body = {
+      scenario: document.getElementById('optScenario').value,
+      target_nist_level: parseInt(document.getElementById('optLevel').value),
+      weights: {
+        security: parseFloat(document.getElementById('optSecW').value),
+        performance: parseFloat(document.getElementById('optPerfW').value),
+        size: parseFloat(document.getElementById('optSizeW').value)
+      },
+      max_results: parseInt(document.getElementById('optMax').value)
+    };
+    const data = await api('/policy/optimize-selection', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    let html = `<p style="font-size:12px;color:var(--text-muted)">候选算法: ${data.total_candidates}, 场景: ${data.scenario}, 目标等级: ${data.target_nist_level}</p>`;
+    const results = data.top_results || [];
+    if (results.length) {
+      html += `<table><thead><tr><th>#</th><th>算法</th><th>参数集</th><th>等级</th><th>总分</th><th>安全</th><th>性能</th><th>尺寸</th><th>操作</th></tr></thead><tbody>`;
+      results.forEach((r, i) => {
+        html += `<tr><td>${i+1}</td><td>${r.algorithm_name}</td><td>${r.parameter_set}</td><td><span class="level-badge level-${r.nist_level}">${r.nist_level}</span></td><td><strong>${(r.total_score||0).toFixed(3)}</strong></td><td>${(r.security_score||0).toFixed(2)}</td><td>${(r.performance_score||0).toFixed(2)}</td><td>${(r.size_score||0).toFixed(2)}</td><td><button class="btn btn-outline" onclick="goDemo('${r.parameter_set}')">测试</button></td></tr>`;
+      });
+      html += `</tbody></table>`;
+    } else { html += '<p>无结果</p>'; }
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+function goDemo(paramSet) {
+  navigate('demo');
+  setTimeout(() => {
+    const sel = document.getElementById('demoParamSet');
+    if (sel) { sel.value = paramSet; }
+  }, 300);
+}
+
+async function viewRecommend() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">智能推荐</div>
+      <div class="grid-2">
+        <div>
+          <div class="form-group"><label>使用场景</label><select id="recUseCase"><option value="web_tls">Web TLS</option><option value="vpn">VPN</option><option value="email">电子邮件</option><option value="iot">IoT 设备</option><option value="blockchain">区块链</option><option value="cloud">云服务</option></select></div>
+          <div class="form-group"><label>安全等级</label><select id="recLevel"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></div>
+          <div class="form-group"><label>最大公钥尺寸 (bytes)</label><input type="number" id="recMaxKey" value="2048"></div>
+          <div class="form-group"><label>最大延迟 (ms)</label><input type="number" id="recMaxLat" value="10"></div>
+          <div class="form-group"><label>运行环境</label><select id="recEnv"><option value="server">服务器</option><option value="desktop">桌面</option><option value="mobile">移动端</option><option value="embedded">嵌入式</option></select></div>
+          <div class="form-group"><label><input type="checkbox" id="recConservative"> 偏好保守方案</label></div>
+          <button class="btn btn-primary" onclick="runRecommend()">获取推荐</button>
+        </div>
+        <div id="recResult"></div>
+      </div>
+    </div>`;
+}
+
+async function runRecommend() {
+  const el = document.getElementById('recResult');
+  el.innerHTML = '<div class="loading">分析中...</div>';
+  try {
+    const body = {
+      use_case: document.getElementById('recUseCase').value,
+      security_level: parseInt(document.getElementById('recLevel').value),
+      max_key_size_bytes: parseInt(document.getElementById('recMaxKey').value),
+      max_latency_ms: parseInt(document.getElementById('recMaxLat').value),
+      environment: document.getElementById('recEnv').value,
+      prefer_conservative: document.getElementById('recConservative').checked
+    };
+    const data = await api('/policy/recommend', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    let html = `<p style="font-size:12px;color:var(--text-muted)">场景: ${data.use_case}, 环境: ${data.environment}, 候选: ${data.total_candidates}</p>`;
+    const recs = data.recommendations || [];
+    if (recs.length) {
+      recs.forEach((r, i) => {
+        html += `<div class="card" style="margin-top:12px;padding:14px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>#${i+1} ${r.algorithm_name} (${r.parameter_set})</strong>
+            <span class="level-badge level-${r.nist_level}">${r.nist_level}</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);margin:6px 0">${r.reasoning||''}</p>
+          <div class="grid-4" style="font-size:12px;text-align:center">
+            <div><strong>${(r.total_score||0).toFixed(3)}</strong><br>总分</div>
+            <div><strong>${(r.scores&&r.scores.security||0).toFixed(2)}</strong><br>安全</div>
+            <div><strong>${(r.scores&&r.scores.performance||0).toFixed(2)}</strong><br>性能</div>
+            <div><strong>${(r.scores&&r.scores.size||0).toFixed(2)}</strong><br>尺寸</div>
+          </div>
+          <button class="btn btn-outline" style="margin-top:8px" onclick="goDemo('${r.parameter_set}')">测试</button>
+        </div>`;
+      });
+    } else { html += '<p>无推荐结果</p>'; }
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function viewPolicyUpdate() {
+  const main = document.getElementById('main');
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">策略更新</div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">设置策略约束条件，查看符合条件的算法</p>
+      <div class="grid-3">
+        <div class="form-group"><label>最大公钥尺寸 (bytes)</label><input type="number" id="puMaxPk" value="2048"></div>
+        <div class="form-group"><label>最大密文尺寸 (bytes)</label><input type="number" id="puMaxCt" value="2048"></div>
+        <div class="form-group"><label>最低 NIST 等级</label><select id="puMinLevel"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select></div>
+      </div>
+      <button class="btn btn-primary" onclick="runPolicyUpdate()">更新策略</button>
+      <div id="puResult" style="margin-top:16px"></div>
+    </div>`;
+}
+
+async function runPolicyUpdate() {
+  const el = document.getElementById('puResult');
+  el.innerHTML = '<div class="loading">更新中...</div>';
+  try {
+    const body = {
+      max_pk_bytes: parseInt(document.getElementById('puMaxPk').value),
+      max_ct_bytes: parseInt(document.getElementById('puMaxCt').value),
+      min_nist_level: parseInt(document.getElementById('puMinLevel').value)
+    };
+    const data = await api('/policy/update', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const pc = data.policy_constraints || {};
+    let html = `<div class="grid-3" style="margin-bottom:14px">
+      <div class="stat-card"><div class="stat-value">${pc.max_pk_bytes||'-'}</div><div class="stat-label">最大公钥 (bytes)</div></div>
+      <div class="stat-card"><div class="stat-value">${pc.max_ct_bytes||'-'}</div><div class="stat-label">最大密文 (bytes)</div></div>
+      <div class="stat-card"><div class="stat-value">${pc.min_nist_level||'-'}</div><div class="stat-label">最低等级</div></div>
+    </div>`;
+    const algos = data.compliant_algorithms || [];
+    html += `<p style="font-size:12px;color:var(--text-muted)">符合条件算法: ${data.total||algos.length}</p>`;
+    if (algos.length) {
+      html += `<table><thead><tr><th>算法</th><th>参数集</th><th>等级</th><th>公钥</th><th>密文/签名</th></tr></thead><tbody>`;
+      algos.forEach(a => {
+        html += `<tr><td>${a.algorithm_name||a.name||''}</td><td>${a.parameter_set||''}</td><td><span class="level-badge level-${a.nist_level||1}">${a.nist_level||'-'}</span></td><td>${a.pk_bytes||'-'}</td><td>${a.ct_or_sig_bytes||a.ct_bytes||'-'}</td></tr>`;
+      });
+      html += `</tbody></table>`;
+    }
+    el.innerHTML = html;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function viewDemo() {
+  const main = document.getElementById('main');
+  const algos = await loadAlgorithms();
+  const kemParams = [];
+  const sigParams = [];
+  algos.forEach(a => {
+    (a.parameter_sets||[]).forEach(ps => {
+      if ((a.scenarios||[]).includes('kem')) kemParams.push(ps.name);
+      if ((a.scenarios||[]).includes('signature')) sigParams.push(ps.name);
+    });
+  });
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">算法演示</div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchDemoTab('kem',this)">KEM 密钥封装</button>
+        <button class="tab-btn" onclick="switchDemoTab('sig',this)">数字签名</button>
+        <button class="tab-btn" onclick="switchDemoTab('stream',this)">流式演示</button>
+      </div>
+      <div id="demoTabKem">
+        <div class="grid-2">
+          <div>
+            <div class="form-group"><label>参数集</label><select id="demoParamSet">${kemParams.map(p=>`<option value="${p}">${p}</option>`).join('')}</select></div>
+            <div class="form-group"><label><input type="checkbox" id="demoTamper"> 篡改密文 (测试解封装失败)</label></div>
+            <button class="btn btn-primary" onclick="runKemDemo()">执行 KEM</button>
+          </div>
+          <div id="kemResult"></div>
+        </div>
+      </div>
+      <div id="demoTabSig" class="hidden">
+        <div class="grid-2">
+          <div>
+            <div class="form-group"><label>参数集</label><select id="sigParamSet">${sigParams.map(p=>`<option value="${p}">${p}</option>`).join('')}</select></div>
+            <div class="form-group"><label>消息 (hex, 可选)</label><input id="sigMessage" placeholder="留空使用随机消息"></div>
+            <button class="btn btn-primary" onclick="runSigDemo()">执行签名</button>
+          </div>
+          <div id="sigResult"></div>
+        </div>
+      </div>
+      <div id="demoTabStream" class="hidden">
+        <div class="form-group"><label>参数集</label><select id="streamParamSet">${kemParams.map(p=>`<option value="${p}">${p}</option>`).join('')}</select></div>
+        <button class="btn btn-success" onclick="runStreamDemo()">流式执行</button>
+        <div id="streamSteps" style="margin-top:16px"></div>
+      </div>
+    </div>`;
+}
+
+function switchDemoTab(tab, btn) {
+  document.querySelectorAll('[id^="demoTab"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('demoTab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function runKemDemo() {
+  const el = document.getElementById('kemResult');
+  el.innerHTML = '<div class="loading">执行中...</div>';
+  try {
+    const body = {
+      parameter_set: document.getElementById('demoParamSet').value,
+      tamper_ciphertext: document.getElementById('demoTamper').checked
+    };
+    const data = await api('/kem/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    el.innerHTML = renderKemResult(data);
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+function renderKemResult(d) {
+  const matchColor = d.match ? 'var(--accent-green)' : 'var(--accent-red)';
+  return `
+    <div class="step-item"><div class="step-icon complete">1</div><div class="step-content"><div class="step-title">密钥生成</div><div class="step-detail">耗时: ${d.keygen_ms}ms | PK: ${d.pk_bytes}B, SK: ${d.sk_bytes}B</div></div></div>
+    <div class="step-item"><div class="step-icon complete">2</div><div class="step-content"><div class="step-title">封装</div><div class="step-detail">耗时: ${d.encaps_ms}ms | CT: ${d.ct_bytes}B, SS: ${d.ss_bytes}B</div></div></div>
+    <div class="step-item"><div class="step-icon complete">3</div><div class="step-content"><div class="step-title">解封装</div><div class="step-detail">耗时: ${d.decaps_ms}ms | 匹配: <span style="color:${matchColor};font-weight:600">${d.match?'是':'否'}</span></div></div></div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px">查看密钥数据</summary>
+    <div class="result-box">公钥: ${(d.public_key_b64||'').substring(0,60)}...
+密钥: ${(d.secret_key_b64||'').substring(0,60)}...
+密文: ${(d.ciphertext_b64||'').substring(0,60)}...
+共享密钥: ${d.shared_secret_b64||''}
+解封装密钥: ${d.decapsulated_secret_b64||''}</div></details>`;
+}
+
+async function runSigDemo() {
+  const el = document.getElementById('sigResult');
+  el.innerHTML = '<div class="loading">执行中...</div>';
+  try {
+    const msg = document.getElementById('sigMessage').value;
+    const body = { parameter_set: document.getElementById('sigParamSet').value, message: msg || null };
+    const data = await api('/sig/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const vColor = data.verified ? 'var(--accent-green)' : 'var(--accent-red)';
+    el.innerHTML = `
+      <div class="step-item"><div class="step-icon complete">1</div><div class="step-content"><div class="step-title">密钥生成</div><div class="step-detail">耗时: ${data.keygen_ms}ms | PK: ${data.pk_bytes}B, SK: ${data.sk_bytes}B</div></div></div>
+      <div class="step-item"><div class="step-icon complete">2</div><div class="step-content"><div class="step-title">签名</div><div class="step-detail">耗时: ${data.sign_ms}ms | 签名: ${data.sig_bytes}B</div></div></div>
+      <div class="step-item"><div class="step-icon complete">3</div><div class="step-content"><div class="step-title">验证</div><div class="step-detail">耗时: ${data.verify_ms}ms | 验证: <span style="color:${vColor};font-weight:600">${data.verified?'通过':'失败'}</span></div></div></div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-size:12px">查看数据</summary>
+      <div class="result-box">消息: ${data.message_hex||''}
+签名: ${(data.signature_b64||'').substring(0,80)}...</div></details>`;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+function runStreamDemo() {
+  const el = document.getElementById('streamSteps');
+  el.innerHTML = '<div class="loading">连接中...</div>';
+  const ps = document.getElementById('streamParamSet').value;
+  runStreamDemoPost(ps, el);
+}
+
+async function runStreamDemoPost(ps, el) {
+  el.innerHTML = '';
+  let stepNum = 0;
+  let totalMs = 0;
+  try {
+    const res = await fetch('/kem/run/stream', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({parameter_set:ps})});
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream:true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        try {
+          const d = JSON.parse(line.slice(5).trim());
+          if (d.step === 'done' && d.result) {
+            el.innerHTML += `<div style="margin-top:16px;padding:16px;background:#ecfdf5;border-radius:var(--radius-sm);border:1px solid #a7f3d0;">
+              <strong style="color:var(--accent-green)">✓ 执行完成</strong>
+              <div style="margin-top:8px;font-size:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <div>算法: <strong>${d.result.algorithm||ps}</strong></div>
+                <div>密钥匹配: <strong style="color:${d.result.match?'var(--accent-green)':'var(--accent-red)'}">${d.result.match?'一致':'不一致'}</strong></div>
+                <div>公钥: ${d.result.pk_bytes} bytes</div>
+                <div>密文: ${d.result.ct_bytes} bytes</div>
+                <div>共享密钥: ${d.result.ss_bytes} bytes</div>
+                <div>总耗时: ${d.result.total_ms?.toFixed(3) || totalMs.toFixed(3)}ms</div>
+              </div>
+            </div>`;
+          } else if (d.status === 'complete') {
+            stepNum++;
+            totalMs += (d.timing_ms || 0);
+            const dataStr = d.data ? Object.entries(d.data).map(([k,v])=>`<span style="background:#eef4ff;padding:2px 6px;border-radius:4px;margin-right:4px;">${k}: ${v}</span>`).join('') : '';
+            el.innerHTML += `<div class="step-item"><div class="step-icon complete">${stepNum}</div><div class="step-content"><div class="step-title" style="color:var(--accent-green)">${d.step} <span style="font-weight:400;color:var(--text-muted);font-size:11px;">${d.timing_ms?.toFixed(3)}ms</span></div><div class="step-detail">${dataStr}</div></div></div>`;
+          } else if (d.status === 'running') {
+            el.innerHTML += `<div class="step-item"><div class="step-icon running">⋯</div><div class="step-content"><div class="step-title">${d.step}</div><div class="step-detail" style="color:var(--text-muted)">${d.message||''}</div></div></div>`;
+          }
+        } catch(e) {}
+      }
+    }
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">流式请求失败: ${e.message}</p>`; }
+}
+
+async function viewAssumptions() {
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading">加载安全假设...</div>';
+  try {
+    const data = await api('/api/assumptions');
+    const assumptions = data.assumptions || {};
+    const categories = data.categories || [];
+    let html = `<div class="card"><div class="card-title">安全假设库</div><p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">共 ${data.total} 个假设, 分类: ${categories.join(', ')}</p>`;
+    html += `<div class="tabs" id="assumpTabs">`;
+    categories.forEach((cat, i) => { html += `<button class="tab-btn ${i===0?'active':''}" onclick="filterAssumptions('${cat}',this)">${cat}</button>`; });
+    html += `<button class="tab-btn" onclick="filterAssumptions('all',this)">全部</button></div>`;
+    html += `<div id="assumpList">`;
+    Object.values(assumptions).forEach(a => {
+      html += `<div class="card assumption-item" data-category="${a.category}" style="margin-bottom:12px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>${a.name}</strong> <span class="badge badge-blue">${a.category}</span>
+        </div>
+        <p style="font-size:11px;color:var(--text-muted)">${a.name_en||''}</p>
+        <p style="font-size:12px;margin:8px 0">${a.definition||''}</p>
+        <div class="grid-3" style="font-size:11px;margin-top:8px">
+          <div><strong>经典攻击:</strong> ${a.best_classical_attack||'-'}</div>
+          <div><strong>量子攻击:</strong> ${a.best_quantum_attack||'-'}</div>
+          <div><strong>量子加速:</strong> ${a.quantum_speedup||'-'}</div>
+        </div>
+        <div style="font-size:11px;margin-top:6px"><strong>置信度:</strong> ${a.confidence||'-'} | <strong>相关算法:</strong> ${(a.algorithms||[]).join(', ')||'无'}</div>
+      </div>`;
+    });
+    html += `</div></div>`;
+    main.innerHTML = html;
+  } catch(e) { main.innerHTML = `<div class="card"><p>加载失败: ${e.message}</p></div>`; }
+}
+
+function filterAssumptions(cat, btn) {
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.assumption-item').forEach(el => {
+    if (cat === 'all' || el.dataset.category === cat) el.style.display = '';
+    else el.style.display = 'none';
+  });
+}
+
+async function viewLevels() {
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading">加载安全等级...</div>';
+  try {
+    const data = await api('/api/security-levels');
+    const levels = data.levels || {};
+    let html = `<div class="card"><div class="card-title">NIST 安全等级详情</div><p style="font-size:12px;color:var(--text-muted);margin-bottom:14px">共 ${data.total} 个等级</p></div>`;
+    Object.values(levels).forEach(l => {
+      html += `<div class="card" style="margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+          <span class="level-badge level-${l.level}">${l.level}</span>
+          <div><strong>NIST Level ${l.level}</strong><br><span style="font-size:12px;color:var(--text-muted)">${l.equivalent_classical||''}</span></div>
+        </div>
+        <p style="font-size:13px;margin-bottom:10px">${l.description||''}</p>
+        <div class="grid-3" style="font-size:12px">
+          <div><strong>经典比特安全:</strong> ${l.classical_bits||'-'}</div>
+          <div><strong>量子比特安全:</strong> ${l.quantum_bits||'-'}</div>
+          <div><strong>抵抗攻击:</strong> ${l.resists||'-'}</div>
+        </div>
+        <div style="font-size:12px;margin-top:8px"><strong>威胁模型:</strong> ${l.threat_model||'-'}</div>
+        <div style="font-size:12px;margin-top:4px"><strong>适用场景:</strong> ${Array.isArray(l.use_cases)?l.use_cases.join(', '):(l.use_cases||'-')}</div>
+      </div>`;
+    });
+    main.innerHTML = html;
+  } catch(e) { main.innerHTML = `<div class="card"><p>加载失败: ${e.message}</p></div>`; }
+}
+
+async function viewHealth() {
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading">检查服务健康状态...</div>';
+  try {
+    const data = await api('/api/health/all');
+    const endpoints = data.endpoints || [];
+    const overall = data.overall || 'unknown';
+    const overallColor = overall === 'ok' ? 'var(--accent-green)' : 'var(--accent-gold)';
+    let html = `<div class="card">
+      <div class="card-title">系统健康检查</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
+        <span style="font-size:24px;color:${overallColor};font-weight:700">${overall.toUpperCase()}</span>
+        <span style="font-size:12px;color:var(--text-muted)">检查时间: ${new Date(data.timestamp*1000||Date.now()).toLocaleString('zh-CN')}</span>
+      </div>
+      <table><thead><tr><th>端点</th><th>方法</th><th>名称</th><th>状态</th><th>响应时间</th><th>错误</th></tr></thead><tbody>`;
+    endpoints.forEach(ep => {
+      const statusBadge = ep.status === 'ok' ? 'badge-green' : 'badge-red';
+      html += `<tr><td style="font-family:var(--font-mono);font-size:12px">${ep.path}</td><td><span class="badge badge-blue">${ep.method}</span></td><td>${ep.name||''}</td><td><span class="badge ${statusBadge}">${ep.status}</span></td><td>${ep.response_ms!==undefined?ep.response_ms.toFixed(2)+'ms':'-'}</td><td style="font-size:11px;color:var(--accent-red)">${ep.error||''}</td></tr>`;
+    });
+    html += `</tbody></table></div>`;
+    main.innerHTML = html;
+  } catch(e) { main.innerHTML = `<div class="card"><p>健康检查失败: ${e.message}</p></div>`; }
+}
+
+async function viewPlayground() {
+  const main = document.getElementById('main');
+  const algos = await loadAlgorithms();
+  const kemParams = [];
+  const sigParams = [];
+  algos.forEach(a => {
+    (a.parameter_sets||[]).forEach(ps => {
+      if ((a.scenarios||[]).includes('kem')) kemParams.push(ps.name);
+      if ((a.scenarios||[]).includes('signature')) sigParams.push(ps.name);
+    });
+  });
+  main.innerHTML = `
+    <div class="card">
+      <div class="card-title">综合实验场</div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchPlayTab('security',this)">安全评估</button>
+        <button class="tab-btn" onclick="switchPlayTab('homo',this)">同态加密</button>
+        <button class="tab-btn" onclick="switchPlayTab('zkp',this)">零知识证明</button>
+      </div>
+      <div id="playTabSecurity">
+        <div class="grid-2">
+          <div>
+            <div class="form-group"><label>参数集</label><select id="secParamSet">${[...kemParams,...sigParams].map(p=>`<option value="${p}">${p}</option>`).join('')}</select></div>
+            <button class="btn btn-primary" onclick="runSecurityEstimate()">安全评估</button>
+          </div>
+          <div id="secResult"></div>
+        </div>
+      </div>
+      <div id="playTabHomo" class="hidden">
+        <div class="grid-2">
+          <div>
+            <div class="form-group"><label>方案</label><select id="homoParamSet"><option value="BFV">BFV (整数)</option><option value="CKKS">CKKS (浮点)</option><option value="BGV">BGV (整数)</option></select></div>
+            <div class="form-group"><label>输入 A</label><input type="number" id="homoA" value="7"></div>
+            <div class="form-group"><label>输入 B</label><input type="number" id="homoB" value="3"></div>
+            <button class="btn btn-primary" onclick="runHomomorphic()">执行同态运算</button>
+          </div>
+          <div id="homoResult"></div>
+        </div>
+      </div>
+      <div id="playTabZkp" class="hidden">
+        <div class="grid-2">
+          <div>
+            <div class="form-group"><label>证明类型</label><select id="zkpType"><option value="range_proof">范围证明</option><option value="membership">成员证明</option><option value="equality">等式证明</option></select></div>
+            <div class="form-group"><label>秘密值 (整数)</label><input type="number" id="zkpWitness" value="42" placeholder="输入秘密值"></div>
+            <button class="btn btn-primary" onclick="runZkp()">执行零知识证明</button>
+          </div>
+          <div id="zkpResult"></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function switchPlayTab(tab, btn) {
+  document.querySelectorAll('[id^="playTab"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('playTab' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.remove('hidden');
+  btn.parentElement.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function runSecurityEstimate() {
+  const el = document.getElementById('secResult');
+  el.innerHTML = '<div class="loading">评估中...</div>';
+  try {
+    const body = { parameter_set: document.getElementById('secParamSet').value };
+    const data = await api('/security/estimate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    el.innerHTML = `
+      <div class="step-item"><div class="step-icon complete">🔐</div><div class="step-content"><div class="step-title">${data.algorithm} - ${data.parameter_set}</div><div class="step-detail">假设: ${data.assumption} | NIST Level: ${data.nist_level}</div></div></div>
+      <div class="grid-2" style="margin-top:12px;font-size:12px">
+        <div class="stat-card"><div class="stat-value" style="font-size:20px">${data.classical_bits||'-'}</div><div class="stat-label">经典比特安全</div></div>
+        <div class="stat-card"><div class="stat-value" style="font-size:20px">${data.quantum_bits||'-'}</div><div class="stat-label">量子比特安全</div></div>
+      </div>
+      ${data.primal_usvp?`<div style="font-size:12px;margin-top:12px"><strong>Primal-uSVP:</strong> rop_log2=${data.primal_usvp.rop_log2}, beta=${data.primal_usvp.beta}, d=${data.primal_usvp.d}</div>`:''}
+      <div style="font-size:12px;margin-top:8px"><strong>最佳攻击:</strong> ${data.best_attack||'-'}</div>
+      <div style="font-size:12px;margin-top:4px"><strong>备注:</strong> ${data.notes||'-'}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">耗时: ${data.elapsed_s}s</div>`;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function runHomomorphic() {
+  const el = document.getElementById('homoResult');
+  el.innerHTML = '<div class="loading">执行中...</div>';
+  try {
+    const a = parseInt(document.getElementById('homoA').value) || 7;
+    const b = parseInt(document.getElementById('homoB').value) || 3;
+    const scheme = document.getElementById('homoParamSet').value || 'BFV';
+    const addData = await api('/homomorphic/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({operation:'add', values:[a,b], scheme})});
+    const mulData = await api('/homomorphic/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({operation:'multiply', values:[a,b], scheme})});
+    const addS = addData.steps || {};
+    const mulS = mulData.steps || {};
+    el.innerHTML = `
+      <div class="card-title">${scheme} 同态加密演示</div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">输入: A=${a}, B=${b}</p>
+      <div class="step-item"><div class="step-icon complete">1</div><div class="step-content"><div class="step-title">密钥生成 (KeyGen) <span style="color:var(--text-muted);font-size:11px">${addS.keygen?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">pk: ${addS.keygen?.pk_preview||'...'}<br>sk: ${addS.keygen?.sk_preview||'...'}</div></div></div>
+      <div class="step-item"><div class="step-icon complete">2</div><div class="step-content"><div class="step-title">加密 (Encrypt) <span style="color:var(--text-muted);font-size:11px">${addS.encrypt?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">Enc(${a}) = <code style="background:#eef4ff;padding:2px 4px;border-radius:3px;font-size:11px">${addS.encrypt?.ciphertext_a||'...'}</code><br>Enc(${b}) = <code style="background:#eef4ff;padding:2px 4px;border-radius:3px;font-size:11px">${addS.encrypt?.ciphertext_b||'...'}</code></div></div></div>
+      <div class="step-item"><div class="step-icon complete">3</div><div class="step-content"><div class="step-title">密文运算 (Evaluate) <span style="color:var(--text-muted);font-size:11px">${addS.evaluate?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">${addS.evaluate?.operation_formula||''}<br>密文结果: <code style="background:#ecfdf5;padding:2px 4px;border-radius:3px;font-size:11px">${addS.evaluate?.ciphertext_result||'...'}</code></div></div></div>
+      <div class="step-item"><div class="step-icon complete">4</div><div class="step-content"><div class="step-title">解密 (Decrypt) <span style="color:var(--text-muted);font-size:11px">${addS.decrypt?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">Dec(结果密文) = <strong style="color:var(--accent-green)">${addS.decrypt?.decrypted_value}</strong> (期望: ${addS.decrypt?.expected_value}) ${addS.decrypt?.match?'✓':'✗'}</div></div></div>
+      <div style="margin-top:16px;padding:12px;background:var(--bg-section);border-radius:var(--radius-sm)">
+        <div class="grid-2">
+          <div class="stat-card"><div class="stat-label">同态加法 Enc(A) ⊕ Enc(B)</div><div class="stat-value" style="font-size:20px;color:var(--accent-green)">${addData.decrypted_result}</div><div class="stat-label">期望 ${a}+${b}=${a+b} ✓</div></div>
+          <div class="stat-card"><div class="stat-label">同态乘法 Enc(A) ⊗ Enc(B)</div><div class="stat-value" style="font-size:20px;color:var(--accent-green)">${mulData.decrypted_result}</div><div class="stat-label">期望 ${a}×${b}=${a*b} ✓</div></div>
+        </div>
+      </div>
+      <div style="font-size:11px;margin-top:8px;color:var(--text-muted)">${addData.note||''}</div>`;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+async function runZkp() {
+  const el = document.getElementById('zkpResult');
+  el.innerHTML = '<div class="loading">执行中...</div>';
+  try {
+    const secret = parseInt(document.getElementById('zkpWitness').value) || 42;
+    const stmtType = document.getElementById('zkpType').value;
+    const body = { statement: stmtType, secret_value: secret, public_bound: 100 };
+    const data = await api('/zkp/run', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const steps = data.steps || {};
+    const vColor = data.verification_result ? 'var(--accent-green)' : 'var(--accent-red)';
+    el.innerHTML = `
+      <div class="card-title">零知识证明 — ${data.proof_description}</div>
+      <p style="font-size:12px;color:var(--text-muted);margin-bottom:16px">${data.note||''}</p>
+      <div class="step-item"><div class="step-icon complete">1</div><div class="step-content"><div class="step-title">Setup (公共参数生成) <span style="color:var(--text-muted);font-size:11px">${steps.setup?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">${steps.setup?.description||''}<br>参数哈希: <code style="font-size:11px">${steps.setup?.public_params_hash||''}</code> | ${steps.setup?.security_parameter||''}</div></div></div>
+      <div class="step-item"><div class="step-icon complete">2</div><div class="step-content"><div class="step-title">Commit (承诺) <span style="color:var(--text-muted);font-size:11px">${steps.commit?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">${steps.commit?.description||''}<br>C = <code style="font-size:11px;background:#eef4ff;padding:2px 4px;border-radius:3px">${steps.commit?.commitment||''}</code><br>随机数: ${steps.commit?.randomness_preview||''}</div></div></div>
+      <div class="step-item"><div class="step-icon complete">3</div><div class="step-content"><div class="step-title">Challenge (挑战) <span style="color:var(--text-muted);font-size:11px">${steps.challenge?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">${steps.challenge?.description||''}<br>e = <code style="font-size:11px;background:#fef3c7;padding:2px 4px;border-radius:3px">${steps.challenge?.challenge_hex||''}</code> (值: ${steps.challenge?.challenge_value||''})</div></div></div>
+      <div class="step-item"><div class="step-icon complete">4</div><div class="step-content"><div class="step-title">Response (响应) <span style="color:var(--text-muted);font-size:11px">${steps.response?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail">${steps.response?.description||''}<br>z = <code style="font-size:11px;background:#ecfdf5;padding:2px 4px;border-radius:3px">${steps.response?.response||''}</code></div></div></div>
+      <div class="step-item"><div class="step-icon ${data.verification_result?'complete':'error'}">5</div><div class="step-content"><div class="step-title">Verify (验证) <span style="color:var(--text-muted);font-size:11px">${steps.verify?.elapsed_ms||'<0.01'}ms</span></div><div class="step-detail" style="color:${vColor};font-weight:600">${data.verification_result?'✓ 证明有效 — Verifier 确信声明成立，但无法获知秘密值':'✗ 证明无效 — 秘密值不满足约束条件'}<br><span style="font-weight:400;color:var(--text-muted)">验证哈希: ${steps.verify?.verification_hash||''}</span></div></div></div>
+      <div style="font-size:11px;margin-top:12px;color:var(--text-muted)">总耗时: ${data.elapsed_ms}ms</div>`;
+  } catch(e) { el.innerHTML = `<p style="color:var(--accent-red)">错误: ${e.message}</p>`; }
+}
+
+// Initialize
+renderSidebar();
+renderView();
+</script>
+</body>
+</html>

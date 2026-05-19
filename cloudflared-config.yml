@@ -1,0 +1,13 @@
+tunnel: 745c05b2-b8bd-4a50-af7e-2a5f5752b8ca
+credentials-file: /home/luck/xzy/0508project/.cloudflared/credentials.json
+
+ingress:
+  - hostname: pqc-policy.acprtech.com
+    service: http://localhost:8080
+  - hostname: pqc-assembly.acprtech.com
+    service: http://localhost:8081
+  - hostname: pqc-tuning.acprtech.com
+    service: http://localhost:8082
+  - hostname: pqc.acprtech.com
+    service: http://localhost:8765
+  - service: http_status:404

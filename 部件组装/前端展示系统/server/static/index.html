@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后量子密码协议组装平台</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js" async></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f7f8fa;
+  color: #333;
+  font-size: 14px;
+  line-height: 1.6;
+}
+/* HEADER */
+.header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  background: linear-gradient(135deg, #1e3a5f, #2c5282);
+  height: 56px; display: flex; align-items: center;
+  justify-content: space-between; padding: 0 24px;
+  box-shadow: 0 2px 8px rgba(30,58,95,0.3);
+}
+.header-left { display: flex; align-items: center; gap: 12px; }
+.header-logo { font-size: 18px; color: #fff; font-weight: 700; letter-spacing: 1px; }
+.header-subtitle { font-size: 12px; color: rgba(255,255,255,0.7); }
+.header-right { font-size: 12px; color: rgba(255,255,255,0.8); display: flex; gap: 16px; }
+/* SIDEBAR */
+.sidebar {
+  position: fixed; top: 56px; left: 0; bottom: 0;
+  width: 200px; background: #fff; border-right: 1px solid #e2e8f0;
+  overflow-y: auto; padding: 12px 0;
+}
+.nav-group { margin-bottom: 8px; }
+.nav-group-title {
+  font-size: 11px; color: #94a3b8; text-transform: uppercase;
+  letter-spacing: 0.5px; padding: 8px 16px 4px; font-weight: 600;
+}
+.nav-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px; color: #475569; text-decoration: none;
+  font-size: 13px; cursor: pointer; transition: all 0.15s;
+  border-left: 3px solid transparent;
+}
+.nav-item:hover { background: #f1f5f9; color: #1e3a5f; }
+.nav-item.active { background: #eff6ff; color: #1e3a5f; font-weight: 600; border-left-color: #0d7377; }
+.nav-icon { font-size: 16px; width: 20px; text-align: center; }
+/* MAIN */
+.main {
+  margin-top: 56px; margin-left: 200px;
+  padding: 24px 32px; min-height: calc(100vh - 56px);
+}
+/* VIEWS */
+.view { display: none; }
+.view.active { display: block; }
+.section-title { font-size: 20px; font-weight: 700; color: #1e3a5f; margin-bottom: 6px; }
+.section-desc { color: #64748b; margin-bottom: 20px; font-size: 13px; }
+/* CARDS */
+.card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+  transition: box-shadow 0.2s;
+}
+.card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 16px 0; }
+/* STAT CARDS */
+.stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: 20px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.stat-card .stat-value { font-size: 32px; font-weight: 700; color: #0d7377; }
+.stat-card .stat-label { font-size: 12px; color: #64748b; margin-top: 4px; }
+/* TABLES */
+table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 12px 0; }
+table.data-table th {
+  background: #1e3a5f; color: #fff; padding: 10px 12px;
+  text-align: left; font-weight: 600; font-size: 12px;
+}
+table.data-table td { padding: 9px 12px; border-bottom: 1px solid #e2e8f0; }
+table.data-table tr:nth-child(even) td { background: #f8fafc; }
+table.data-table tr:hover td { background: #eff6ff; }
+/* FORMS */
+.form-group { margin-bottom: 14px; }
+.form-group label { display: block; font-size: 12px; font-weight: 600; color: #1e3a5f; margin-bottom: 4px; }
+.form-group select, .form-group input, .form-group textarea {
+  width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px;
+  font-size: 13px; font-family: inherit; background: #fff; transition: border-color 0.15s;
+}
+.form-group select:focus, .form-group input:focus, .form-group textarea:focus {
+  outline: none; border-color: #0d7377; box-shadow: 0 0 0 3px rgba(13,115,119,0.1);
+}
+.form-row { display: flex; gap: 16px; flex-wrap: wrap; }
+.form-row .form-group { flex: 1; min-width: 180px; }
+.filter-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+.filter-bar .form-group { margin-bottom: 0; min-width: 140px; }
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 18px; border: none; border-radius: 6px;
+  font-size: 13px; cursor: pointer; font-family: inherit;
+  font-weight: 500; transition: all 0.15s;
+}
+.btn-primary { background: #0d7377; color: #fff; }
+.btn-primary:hover { background: #0a5f62; }
+.btn-success { background: #059669; color: #fff; }
+.btn-success:hover { background: #047857; }
+.btn-warning { background: #d35400; color: #fff; }
+.btn-warning:hover { background: #b84700; }
+.btn-outline { background: #fff; border: 1px solid #cbd5e1; color: #475569; }
+.btn-outline:hover { background: #f1f5f9; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* RESULT PANELS */
+.result-panel {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 10px;
+  padding: 20px; margin-top: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.result-panel h4 { margin-bottom: 12px; font-size: 14px; color: #1e3a5f; }
+pre.code-block {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;
+  padding: 14px; font-size: 12px; overflow-x: auto;
+  font-family: "JetBrains Mono", "Fira Code", monospace; line-height: 1.5;
+}
+/* TABS */
+.tabs { display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 16px; gap: 4px; }
+.tab-btn {
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  border: none; background: none; color: #64748b;
+  border-bottom: 2px solid transparent; margin-bottom: -2px;
+  font-family: inherit; font-weight: 500; transition: all 0.15s;
+}
+.tab-btn:hover { color: #0d7377; }
+.tab-btn.active { color: #0d7377; border-bottom-color: #0d7377; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+/* BADGES */
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+.badge-success { background: #d1fae5; color: #059669; }
+.badge-warning { background: #fed7aa; color: #d35400; }
+.badge-error { background: #fecaca; color: #dc2626; }
+.badge-info { background: #dbeafe; color: #1e3a5f; }
+.badge-level { background: #0d7377; color: #fff; padding: 2px 10px; border-radius: 10px; }
+/* CHART */
+.chart-container { max-width: 500px; margin: 16px 0; min-height: 250px; }
+/* MULTI SELECT */
+.multi-select { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; max-height: 150px; overflow-y: auto; background: #fff; }
+.multi-select label { display: block; padding: 4px 8px; font-size: 13px; cursor: pointer; border-radius: 4px; }
+.multi-select label:hover { background: #f1f5f9; }
+.multi-select input[type="checkbox"] { margin-right: 8px; }
+/* MISC */
+.hidden { display: none; }
+.slot-form { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 12px 0; }
+.quick-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 20px; }
+.quick-nav-item {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 8px;
+  padding: 16px; text-align: center; cursor: pointer; transition: all 0.15s;
+  text-decoration: none; color: #1e3a5f;
+}
+.quick-nav-item:hover { border-color: #0d7377; box-shadow: 0 2px 8px rgba(13,115,119,0.1); }
+.quick-nav-item .nav-icon { font-size: 24px; display: block; margin-bottom: 8px; }
+.quick-nav-item .nav-text { font-size: 12px; font-weight: 500; }
+.level-card { border-left: 4px solid #0d7377; }
+.level-card h4 { display: flex; align-items: center; gap: 8px; }
+.msg-input { display: none; }
+.msg-input.show { display: block; }
+</style>
+</head>
+<body>
+<header class="header">
+  <div class="header-left">
+    <span class="header-logo">PQC 协议组装平台</span>
+    <span class="header-subtitle">Post-Quantum Cryptography Protocol Assembly</span>
+  </div>
+  <div class="header-right">
+    <span id="headerTime"></span>
+    <span id="headerStatus">系统正常</span>
+  </div>
+</header>
+
+<nav class="sidebar">
+  <div class="nav-group">
+    <div class="nav-group-title">总览</div>
+    <a class="nav-item active" data-view="dashboard"><span class="nav-icon">&#9632;</span>平台概览</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">组件管理</div>
+    <a class="nav-item" data-view="components"><span class="nav-icon">&#9830;</span>组件库</a>
+    <a class="nav-item" data-view="templates"><span class="nav-icon">&#9998;</span>协议模板</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">装配工具</div>
+    <a class="nav-item" data-view="assembly"><span class="nav-icon">&#9881;</span>装配工作台</a>
+    <a class="nav-item" data-view="dependency"><span class="nav-icon">&#8644;</span>依赖检测</a>
+    <a class="nav-item" data-view="migration"><span class="nav-icon">&#8680;</span>迁移规划</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">算法验证</div>
+    <a class="nav-item" data-view="execution"><span class="nav-icon">&#9654;</span>算法执行</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">安全参考</div>
+    <a class="nav-item" data-view="assumptions"><span class="nav-icon">&#9733;</span>安全假设</a>
+    <a class="nav-item" data-view="levels"><span class="nav-icon">&#9650;</span>安全等级</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-title">系统</div>
+    <a class="nav-item" data-view="health"><span class="nav-icon">&#9673;</span>系统状态</a>
+  </div>
+</nav>
+
+<main class="main">
+<!-- View 1: Dashboard -->
+<div class="view active" id="view-dashboard">
+  <h2 class="section-title">平台概览</h2>
+  <p class="section-desc">后量子密码协议组装平台 - 面向密码协议研究与工程实践的综合工具环境</p>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-value" id="stat-alg-count">--</div><div class="stat-label">算法总数</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-kem-count">--</div><div class="stat-label">KEM 算法</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-sig-count">--</div><div class="stat-label">签名算法</div></div>
+    <div class="stat-card"><div class="stat-value" id="stat-tpl-count">--</div><div class="stat-label">协议模板</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div class="card">
+      <h4 style="font-size:14px;color:#1e3a5f;margin-bottom:12px;">算法分布（按假设分类）</h4>
+      <div class="chart-container"><canvas id="chartAssumption"></canvas></div>
+    </div>
+    <div class="card">
+      <h4 style="font-size:14px;color:#1e3a5f;margin-bottom:12px;">算法分布（按 NIST 等级）</h4>
+      <div class="chart-container"><canvas id="chartLevel"></canvas></div>
+    </div>
+  </div>
+  <h3 style="font-size:15px;color:#1e3a5f;margin:24px 0 12px;">快速导航</h3>
+  <div class="quick-nav">
+    <a class="quick-nav-item" onclick="navigateTo('components')"><span class="nav-icon">&#9830;</span><span class="nav-text">组件库</span></a>
+    <a class="quick-nav-item" onclick="navigateTo('templates')"><span class="nav-icon">&#9998;</span><span class="nav-text">协议模板</span></a>
+    <a class="quick-nav-item" onclick="navigateTo('assembly')"><span class="nav-icon">&#9881;</span><span class="nav-text">装配工作台</span></a>
+    <a class="quick-nav-item" onclick="navigateTo('execution')"><span class="nav-icon">&#9654;</span><span class="nav-text">算法执行</span></a>
+    <a class="quick-nav-item" onclick="navigateTo('assumptions')"><span class="nav-icon">&#9733;</span><span class="nav-text">安全假设</span></a>
+    <a class="quick-nav-item" onclick="navigateTo('health')"><span class="nav-icon">&#9673;</span><span class="nav-text">系统状态</span></a>
+  </div>
+</div>
+
+<!-- View 2: Components -->
+<div class="view" id="view-components">
+  <h2 class="section-title">组件库</h2>
+  <p class="section-desc">后量子密码算法组件的多维度检索与筛选</p>
+  <div class="filter-bar">
+    <div class="form-group">
+      <label>算法类别</label>
+      <select id="filterCategory">
+        <option value="">全部</option>
+        <option value="kem">KEM</option>
+        <option value="signature">签名</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>NIST 等级</label>
+      <select id="filterLevel">
+        <option value="">全部</option>
+        <option value="1">Level 1</option>
+        <option value="2">Level 2</option>
+        <option value="3">Level 3</option>
+        <option value="4">Level 4</option>
+        <option value="5">Level 5</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>困难假设</label>
+      <select id="filterAssumption">
+        <option value="">全部</option>
+        <option value="mlwe">MLWE</option>
+        <option value="ntru">NTRU</option>
+        <option value="hash">Hash</option>
+        <option value="code">Code</option>
+        <option value="multivariate">Multivariate</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="filterComponents()">筛选查询</button>
+    </div>
+  </div>
+  <div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:12px;color:#64748b;">
+    <strong>NIST 安全等级说明：</strong>
+    Level 1 = AES-128 等价 | Level 2 = SHA-256 碰撞等价 | Level 3 = AES-192 等价 | Level 4 = SHA-384 碰撞等价 | Level 5 = AES-256 等价
+  </div>
+  <div id="componentsResult">
+    <table class="data-table" id="componentsTable">
+      <thead><tr><th>算法名称</th><th>参数集</th><th>NIST等级</th><th>公钥(B)</th><th>私钥(B)</th><th>密文/签名(B)</th><th>共享密钥(B)</th></tr></thead>
+      <tbody id="componentsBody"><tr><td colspan="7" style="text-align:center;color:#94a3b8;">点击筛选查询加载数据</td></tr></tbody>
+    </table>
+    <div id="componentsInfo" style="font-size:12px;color:#64748b;margin-top:8px;"></div>
+  </div>
+</div>
+
+<!-- View 3: Templates -->
+<div class="view" id="view-templates">
+  <h2 class="section-title">协议模板</h2>
+  <p class="section-desc">预定义的密码协议模板，支持后量子算法槽位的灵活配置</p>
+  <div class="card-grid" id="templatesGrid">
+    <div style="text-align:center;color:#94a3b8;padding:40px;">加载中...</div>
+  </div>
+</div>
+
+<!-- View 4: Assembly -->
+<div class="view" id="view-assembly">
+  <h2 class="section-title">装配工作台</h2>
+  <p class="section-desc">选择协议模板并为各槽位分配后量子密码算法组件，完成协议组装</p>
+  <div class="form-group">
+    <label>选择协议模板</label>
+    <select id="assemblyTemplate" onchange="loadAssemblySlots()">
+      <option value="">-- 请选择模板 --</option>
+    </select>
+  </div>
+  <div id="assemblySlots" class="slot-form hidden"></div>
+  <div style="margin-top:16px;">
+    <button class="btn btn-success" onclick="executeAssembly()" id="btnAssemble" disabled>执行装配</button>
+  </div>
+  <div id="assemblyResult" class="result-panel hidden"></div>
+</div>
+
+<!-- View 5: Dependency -->
+<div class="view" id="view-dependency">
+  <h2 class="section-title">依赖检测</h2>
+  <p class="section-desc">检测协议组件间的依赖关系，识别循环依赖并提供解决建议</p>
+  <div class="form-group">
+    <label>选择组件（可多选）</label>
+    <div class="multi-select" id="depComponentSelect">
+      <div style="color:#94a3b8;font-size:12px;padding:8px;">加载算法列表中...</div>
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="detectDependencies()">执行依赖检测</button>
+  <div id="depResult" class="result-panel hidden"></div>
+</div>
+
+<!-- View 6: Migration -->
+<div class="view" id="view-migration">
+  <h2 class="section-title">迁移规划</h2>
+  <p class="section-desc">从经典密码算法向后量子密码算法的迁移路径规划与风险评估</p>
+  <div class="form-row">
+    <div class="form-group">
+      <label>当前使用的算法（可多选）</label>
+      <div class="multi-select" id="migAlgSelect">
+        <label><input type="checkbox" value="RSA-2048"> RSA-2048</label>
+        <label><input type="checkbox" value="RSA-4096"> RSA-4096</label>
+        <label><input type="checkbox" value="ECDSA-P256"> ECDSA-P256</label>
+        <label><input type="checkbox" value="ECDSA-P384"> ECDSA-P384</label>
+        <label><input type="checkbox" value="ECDH-P256"> ECDH-P256</label>
+        <label><input type="checkbox" value="DH-2048"> DH-2048</label>
+        <label><input type="checkbox" value="AES-128-GCM"> AES-128-GCM</label>
+        <label><input type="checkbox" value="AES-256-GCM"> AES-256-GCM</label>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>目标迁移场景</label>
+      <select id="migScenario">
+        <option value="hybrid_tls">混合 TLS (Hybrid TLS)</option>
+        <option value="full_pq">完全后量子 (Full PQ)</option>
+        <option value="hybrid_ike">混合 IKE (Hybrid IKE)</option>
+      </select>
+    </div>
+  </div>
+  <button class="btn btn-primary" onclick="executeMigration()">生成迁移计划</button>
+  <div id="migResult" class="result-panel hidden"></div>
+</div>
+
+<!-- View 7: Algorithm Execution -->
+<div class="view" id="view-execution">
+  <h2 class="section-title">算法执行</h2>
+  <p class="section-desc">后量子密码算法的完整执行演示，支持 KEM 密钥封装与数字签名操作</p>
+  <div class="tabs" id="execTabs">
+    <button class="tab-btn active" onclick="switchExecTab('kem')">KEM 密钥封装</button>
+    <button class="tab-btn" onclick="switchExecTab('sig')">数字签名</button>
+  </div>
+  <div class="tab-content active" id="execTabKem">
+    <div class="form-row">
+      <div class="form-group">
+        <label>KEM 参数集</label>
+        <select id="kemParamSelect">
+          <option value="">加载中...</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-success" onclick="runKEM()">执行 KEM</button>
+    <div id="kemResult" class="result-panel hidden"></div>
+  </div>
+  <div class="tab-content" id="execTabSig">
+    <div class="form-row">
+      <div class="form-group">
+        <label>签名参数集</label>
+        <select id="sigParamSelect">
+          <option value="">加载中...</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>待签名消息</label>
+        <input type="text" id="sigMessage" placeholder="输入待签名的消息内容" value="Hello, Post-Quantum World!">
+      </div>
+    </div>
+    <button class="btn btn-success" onclick="runSIG()">执行签名</button>
+    <div id="sigResult" class="result-panel hidden"></div>
+  </div>
+</div>
+
+<!-- View 8: Assumptions -->
+<div class="view" id="view-assumptions">
+  <h2 class="section-title">安全假设</h2>
+  <p class="section-desc">后量子密码学中核心计算困难假设的分类与详细说明</p>
+  <div class="filter-bar">
+    <div class="form-group">
+      <label>类别筛选</label>
+      <select id="assumptionCategoryFilter" onchange="loadAssumptions()">
+        <option value="">全部类别</option>
+      </select>
+    </div>
+  </div>
+  <div class="card-grid" id="assumptionsGrid">
+    <div style="text-align:center;color:#94a3b8;padding:40px;">加载中...</div>
+  </div>
+</div>
+
+<!-- View 9: Security Levels -->
+<div class="view" id="view-levels">
+  <h2 class="section-title">安全等级</h2>
+  <p class="section-desc">NIST 后量子密码标准化安全等级定义与适用场景</p>
+  <div class="card-grid" id="levelsGrid">
+    <div style="text-align:center;color:#94a3b8;padding:40px;">加载中...</div>
+  </div>
+</div>
+
+<!-- View 10: System Health -->
+<div class="view" id="view-health">
+  <h2 class="section-title">系统状态</h2>
+  <p class="section-desc">平台 API 接口健康状态监控与在线调试</p>
+  <div style="margin-bottom:16px;">
+    <button class="btn btn-primary" onclick="checkHealthAll()">刷新状态</button>
+    <span id="healthTimestamp" style="margin-left:12px;font-size:12px;color:#64748b;"></span>
+  </div>
+  <table class="data-table" id="healthTable">
+    <thead><tr><th>接口路径</th><th>方法</th><th>名称</th><th>状态</th><th>响应时间(ms)</th></tr></thead>
+    <tbody id="healthBody"><tr><td colspan="5" style="text-align:center;color:#94a3b8;">点击刷新状态加载</td></tr></tbody>
+  </table>
+  <h3 style="font-size:15px;color:#1e3a5f;margin:24px 0 12px;">API 调试工具</h3>
+  <div class="form-row">
+    <div class="form-group" style="flex:2;">
+      <label>选择接口</label>
+      <select id="playgroundEndpoint" onchange="updatePlayground()">
+        <option value="">-- 选择接口 --</option>
+        <option value="GET|/algorithms">GET /algorithms</option>
+        <option value="GET|/assembly/templates">GET /assembly/templates</option>
+        <option value="POST|/assembly/components/filter">POST /assembly/components/filter</option>
+        <option value="POST|/assembly/assemble">POST /assembly/assemble</option>
+        <option value="POST|/assembly/dependencies/detect">POST /assembly/dependencies/detect</option>
+        <option value="POST|/assembly/migration/plan">POST /assembly/migration/plan</option>
+        <option value="POST|/kem/run">POST /kem/run</option>
+        <option value="POST|/sig/run">POST /sig/run</option>
+        <option value="POST|/security/estimate">POST /security/estimate</option>
+        <option value="GET|/api/health/all">GET /api/health/all</option>
+        <option value="GET|/api/assumptions">GET /api/assumptions</option>
+        <option value="GET|/api/security-levels">GET /api/security-levels</option>
+        <option value="GET|/crypto/kems">GET /crypto/kems</option>
+        <option value="GET|/crypto/sigs">GET /crypto/sigs</option>
+        <option value="GET|/health">GET /health</option>
+        <option value="POST|/homomorphic/run">POST /homomorphic/run</option>
+        <option value="POST|/zkp/run">POST /zkp/run</option>
+      </select>
+    </div>
+  </div>
+  <div id="playgroundBody" class="hidden">
+    <div class="form-group">
+      <label>请求体 (JSON)</label>
+      <textarea id="playgroundInput" rows="4" style="font-family:monospace;font-size:12px;"></textarea>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchCodeTab(this,'curl')">cURL</button>
+      <button class="tab-btn" onclick="switchCodeTab(this,'python')">Python</button>
+      <button class="tab-btn" onclick="switchCodeTab(this,'js')">JavaScript</button>
+    </div>
+    <div class="tab-content active" id="codeTabCurl"><pre class="code-block" id="codeCurl"></pre></div>
+    <div class="tab-content" id="codeTabPython"><pre class="code-block" id="codePython"></pre></div>
+    <div class="tab-content" id="codeTabJs"><pre class="code-block" id="codeJs"></pre></div>
+    <div style="margin-top:12px;">
+      <button class="btn btn-success" onclick="executePlayground()">发送请求</button>
+    </div>
+    <div id="playgroundResult" class="result-panel hidden">
+      <h4>响应结果</h4>
+      <pre class="code-block" id="playgroundResponse"></pre>
+    </div>
+  </div>
+</div>
+</main>
+
+<!-- SCRIPTS_HERE -->
+<script>
+// ===== GLOBAL STATE =====
+let algorithmsCache = null;
+let templatesCache = null;
+let kemList = [];
+let sigList = [];
+
+// ===== NAVIGATION =====
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', function() {
+    navigateTo(this.dataset.view);
+  });
+});
+
+function navigateTo(viewName) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const navItem = document.querySelector('.nav-item[data-view="' + viewName + '"]');
+  if (navItem) navItem.classList.add('active');
+  const view = document.getElementById('view-' + viewName);
+  if (view) view.classList.add('active');
+}
+
+// ===== UTILITIES =====
+function updateHeaderTime() {
+  document.getElementById('headerTime').textContent = new Date().toLocaleString('zh-CN');
+}
+setInterval(updateHeaderTime, 1000);
+updateHeaderTime();
+
+async function apiGet(url) {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  return resp.json();
+}
+
+async function apiPost(url, body) {
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  return resp.json();
+}
+
+function truncateStr(str, len) {
+  if (!str) return '';
+  return str.length > len ? str.substring(0, len) + '...' : str;
+}
+</script>
+<!-- SCRIPT_PART2 -->
+<script>
+// ===== DASHBOARD (View 1) =====
+async function initDashboard() {
+  try {
+    const algData = await apiGet('/algorithms');
+    algorithmsCache = algData;
+    document.getElementById('stat-alg-count').textContent = algData.total || 0;
+    const assumptionCount = {};
+    const levelCount = { '1': 0, '2': 0, '3': 0, '4': 0, '5': 0 };
+    if (algData.algorithms) {
+      algData.algorithms.forEach(function(alg) {
+        if (alg.assumptions) {
+          alg.assumptions.forEach(function(a) { assumptionCount[a] = (assumptionCount[a] || 0) + 1; });
+        }
+        if (alg.parameter_sets) {
+          alg.parameter_sets.forEach(function(ps) {
+            var lvl = String(ps.nist_level);
+            if (levelCount[lvl] !== undefined) levelCount[lvl]++;
+          });
+        }
+      });
+    }
+    if (typeof Chart !== 'undefined') {
+      new Chart(document.getElementById('chartAssumption'), {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(assumptionCount),
+          datasets: [{ data: Object.values(assumptionCount), backgroundColor: ['#0d7377','#1e3a5f','#059669','#d35400','#6366f1','#ec4899','#f59e0b','#8b5cf6'] }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'right' } } }
+      });
+      new Chart(document.getElementById('chartLevel'), {
+        type: 'bar',
+        data: {
+          labels: ['Level 1','Level 2','Level 3','Level 4','Level 5'],
+          datasets: [{ label: '参数集数量', data: Object.values(levelCount), backgroundColor: ['#0d7377','#1e3a5f','#059669','#d35400','#6366f1'] }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+      });
+    } else {
+      setTimeout(function() {
+        if (typeof Chart !== 'undefined') {
+          new Chart(document.getElementById('chartAssumption'), {type:'doughnut',data:{labels:Object.keys(assumptionCount),datasets:[{data:Object.values(assumptionCount),backgroundColor:['#0d7377','#1e3a5f','#059669','#d35400','#6366f1','#ec4899','#f59e0b','#8b5cf6']}]},options:{responsive:true,plugins:{legend:{position:'right'}}}});
+          new Chart(document.getElementById('chartLevel'), {type:'bar',data:{labels:['Level 1','Level 2','Level 3','Level 4','Level 5'],datasets:[{label:'参数集数量',data:Object.values(levelCount),backgroundColor:['#0d7377','#1e3a5f','#059669','#d35400','#6366f1']}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}});
+        }
+      }, 2000);
+    }
+  } catch (e) {
+    document.getElementById('stat-alg-count').textContent = 'ERR';
+    console.error('Dashboard algorithms error:', e);
+  }
+  try {
+    var kems = await apiGet('/crypto/kems');
+    document.getElementById('stat-kem-count').textContent = kems.total || 0;
+    kemList = kems.algorithms || [];
+  } catch (e) { document.getElementById('stat-kem-count').textContent = '--'; }
+  try {
+    var sigs = await apiGet('/crypto/sigs');
+    document.getElementById('stat-sig-count').textContent = sigs.total || 0;
+    sigList = sigs.algorithms || [];
+  } catch (e) { document.getElementById('stat-sig-count').textContent = '--'; }
+  try {
+    var tpls = await apiGet('/assembly/templates');
+    templatesCache = Array.isArray(tpls) ? tpls : (tpls.templates || []);
+    document.getElementById('stat-tpl-count').textContent = templatesCache.length;
+  } catch (e) { document.getElementById('stat-tpl-count').textContent = '--'; }
+}
+</script>
+<!-- SCRIPT_PART3 -->
+<script>
+// ===== COMPONENTS (View 2) =====
+async function filterComponents() {
+  var category = document.getElementById('filterCategory').value;
+  var level = document.getElementById('filterLevel').value;
+  var assumption = document.getElementById('filterAssumption').value;
+  var body = {};
+  if (category) body.algorithm_category = category;
+  if (level) body.security_level = parseInt(level);
+  if (assumption) body.assumption = assumption;
+  try {
+    var data = await apiPost('/assembly/components/filter', body);
+    var tbody = document.getElementById('componentsBody');
+    if (data.components && data.components.length > 0) {
+      tbody.innerHTML = data.components.map(function(c) {
+        return '<tr><td><strong>' + (c.algorithm || c.name || '') + '</strong></td>'
+          + '<td>' + (c.parameter_set || c.params || '') + '</td>'
+          + '<td><span class="badge badge-level">' + (c.nist_level || '') + '</span></td>'
+          + '<td>' + (c.pk_bytes != null ? c.pk_bytes : '') + '</td>'
+          + '<td>' + (c.sk_bytes != null ? c.sk_bytes : '') + '</td>'
+          + '<td>' + (c.ct_or_sig_bytes != null ? c.ct_or_sig_bytes : '') + '</td>'
+          + '<td>' + (c.ss_bytes != null ? c.ss_bytes : '') + '</td></tr>';
+      }).join('');
+    } else {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">无匹配结果</td></tr>';
+    }
+    document.getElementById('componentsInfo').textContent = '共 ' + (data.total || 0) + ' 条结果，耗时 ' + (data.elapsed_ms || 0) + ' ms';
+  } catch (e) {
+    document.getElementById('componentsBody').innerHTML = '<tr><td colspan="7" style="color:#dc2626;">请求失败: ' + e.message + '</td></tr>';
+  }
+}
+
+// ===== TEMPLATES (View 3) =====
+async function initTemplates() {
+  try {
+    var raw = templatesCache || await apiGet('/assembly/templates');
+    var tpls = Array.isArray(raw) ? raw : (raw.templates || []);
+    templatesCache = tpls;
+    var grid = document.getElementById('templatesGrid');
+    var list = tpls;
+    if (list.length === 0) { grid.innerHTML = '<div style="color:#94a3b8;">暂无模板数据</div>'; return; }
+    grid.innerHTML = list.map(function(t) {
+      var slotsHtml = (t.slots || []).map(function(s) {
+        var reqBadge = s.required ? '<span class="badge badge-warning">必填</span>' : '<span class="badge badge-info">可选</span>';
+        var compat = s.role || (s.compatible_types || []).join(', ');
+        return '<li>' + s.name + ' ' + reqBadge + (compat ? ' - 兼容: ' + compat : '') + '</li>';
+      }).join('');
+      return '<div class="card">'
+        + '<h4 style="font-size:15px;color:#1e3a5f;">' + t.name + '</h4>'
+        + '<p style="font-size:12px;color:#64748b;margin:8px 0;">' + (t.description || '') + '</p>'
+        + '<p style="font-size:12px;color:#64748b;">协议类型: <span class="badge badge-info">' + (t.protocol_type || '--') + '</span></p>'
+        + '<p style="font-size:12px;font-weight:600;margin-top:8px;">槽位列表:</p>'
+        + '<ul style="font-size:12px;padding-left:16px;color:#475569;">' + slotsHtml + '</ul>'
+        + '</div>';
+    }).join('');
+  } catch (e) {
+    document.getElementById('templatesGrid').innerHTML = '<div style="color:#dc2626;">加载失败: ' + e.message + '</div>';
+  }
+}
+
+// ===== ASSEMBLY (View 4) =====
+async function initAssemblySelect() {
+  try {
+    var raw = templatesCache || await apiGet('/assembly/templates');
+    var tpls = Array.isArray(raw) ? raw : (raw.templates || []);
+    templatesCache = tpls;
+    var sel = document.getElementById('assemblyTemplate');
+    tpls.forEach(function(t) {
+      var opt = document.createElement('option');
+      opt.value = t.id; opt.textContent = t.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) { console.error('Assembly select error:', e); }
+}
+
+async function loadAssemblySlots() {
+  var tid = document.getElementById('assemblyTemplate').value;
+  var container = document.getElementById('assemblySlots');
+  var btn = document.getElementById('btnAssemble');
+  if (!tid) { container.classList.add('hidden'); btn.disabled = true; return; }
+  var tpls = Array.isArray(templatesCache) ? templatesCache : (templatesCache && templatesCache.templates ? templatesCache.templates : []);
+  var template = tpls.find(function(t) { return t.id === tid; });
+  if (!template) return;
+  var html = '<h4 style="margin-bottom:12px;font-size:14px;color:#1e3a5f;">槽位配置 - ' + template.name + '</h4>';
+  (template.slots || []).forEach(function(slot) {
+    html += '<div class="form-group"><label>' + slot.name + (slot.required ? ' (必填)' : ' (可选)') + '</label>';
+    html += '<select id="slot_' + (slot.slot_id||slot.id) + '" class="assembly-slot-select" data-slot-id="' + (slot.slot_id||slot.id) + '">';
+    html += '<option value="">-- 选择参数集 --</option>';
+    // Populate from algorithms cache
+    if (algorithmsCache && algorithmsCache.algorithms) {
+      algorithmsCache.algorithms.forEach(function(alg) {
+        if (alg.parameter_sets) {
+          alg.parameter_sets.forEach(function(ps) {
+            html += '<option value="' + ps.name + '">' + alg.name + ' / ' + ps.name + ' (Level ' + ps.nist_level + ')</option>';
+          });
+        }
+      });
+    }
+    html += '</select></div>';
+  });
+  container.innerHTML = html;
+  container.classList.remove('hidden');
+  btn.disabled = false;
+}
+
+async function executeAssembly() {
+  var tid = document.getElementById('assemblyTemplate').value;
+  if (!tid) return;
+  var assignments = {};
+  document.querySelectorAll('.assembly-slot-select').forEach(function(sel) {
+    if (sel.value) assignments[sel.dataset.slotId] = sel.value;
+  });
+  if (Object.keys(assignments).length === 0) { alert('请至少为一个槽位选择算法'); return; }
+  try {
+    var data = await apiPost('/assembly/assemble', { template_id: tid, assignments: assignments });
+    var panel = document.getElementById('assemblyResult');
+    var html = '<h4 style="color:#1e3a5f;margin-bottom:16px;">装配结果报告</h4>';
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">';
+    html += '<div style="padding:12px;background:#f0f7ff;border-radius:6px;"><strong>协议模板</strong><br><span style="font-size:15px;color:#1e3a5f;">' + (data.template_name || data.template_id || tid) + '</span></div>';
+    html += '<div style="padding:12px;background:#ecfdf5;border-radius:6px;"><strong>装配状态</strong><br><span class="badge badge-success" style="font-size:14px;padding:4px 12px;">✓ ' + (data.status || '成功') + '</span></div>';
+    html += '<div style="padding:12px;background:#f5f3ff;border-radius:6px;"><strong>预估握手数据量</strong><br><span style="font-size:15px;color:#6366f1;">' + (data.estimated_handshake_bytes || '--') + ' 字节</span></div>';
+    html += '<div style="padding:12px;background:#fef3c7;border-radius:6px;"><strong>装配耗时</strong><br><span style="font-size:15px;color:#d97706;">' + (data.elapsed_ms ? data.elapsed_ms.toFixed(2) : '--') + ' ms</span></div>';
+    html += '</div>';
+    // 槽位详情表
+    if (data.slots && data.slots.length > 0) {
+      html += '<table class="data-table"><thead><tr><th>槽位</th><th>角色</th><th>分配算法</th><th>NIST等级</th><th>状态</th></tr></thead><tbody>';
+      data.slots.forEach(function(slot) {
+        var det = slot.component_details || {};
+        html += '<tr><td><strong>' + slot.name + '</strong></td><td>' + (slot.role || '--') + '</td><td>' + (slot.assigned_component || slot.current_component || '--') + '</td><td>' + (det.nist_level ? 'Level ' + det.nist_level : '--') + '</td><td><span class="badge badge-success">已分配</span></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+    // 协议执行流程
+    var flow = data.execution_flow || (data.assembled_protocol && data.assembled_protocol.message_flow) || [];
+    if (flow.length > 0) {
+      html += '<div style="margin-top:16px;"><strong style="color:#1e3a5f;">协议执行流程:</strong></div>';
+      html += '<div style="margin-top:8px;">';
+      flow.forEach(function(step) {
+        html += '<div style="display:flex;align-items:center;gap:12px;padding:8px 12px;margin:4px 0;background:#f8fafc;border-radius:6px;border-left:3px solid #0d7377;">';
+        html += '<span style="background:#0d7377;color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;">' + step.step + '</span>';
+        html += '<span style="font-size:12px;color:#1e3a5f;font-weight:600;min-width:60px;">' + (step.from || '') + ' → ' + (step.to || '') + '</span>';
+        html += '<span style="font-size:12px;color:#555;">' + (step.message || '') + '</span>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    // 安全性总结
+    var sec = data.security_summary || {};
+    if (sec.min_nist_level) {
+      html += '<div style="margin-top:16px;padding:12px;background:#f8fafc;border-radius:6px;border-left:3px solid #1e3a5f;">';
+      html += '<strong>安全性评估:</strong> ' + sec.recommendation;
+      html += ' 最低安全等级: NIST Level ' + sec.min_nist_level + '，最高: Level ' + sec.max_nist_level + '。';
+      html += '</div>';
+    }
+    panel.innerHTML = html;
+    panel.classList.remove('hidden');
+  } catch (e) {
+    var panel = document.getElementById('assemblyResult');
+    panel.innerHTML = '<h4>装配失败</h4><p style="color:#dc2626;">' + e.message + '</p>';
+    panel.classList.remove('hidden');
+  }
+}
+</script>
+<!-- SCRIPT_PART4 -->
+<script>
+// ===== DEPENDENCY (View 5) =====
+function initDepSelect() {
+  var container = document.getElementById('depComponentSelect');
+  if (algorithmsCache && algorithmsCache.algorithms) {
+    var html = '';
+    algorithmsCache.algorithms.forEach(function(alg) {
+      html += '<label><input type="checkbox" value="' + alg.name + '"> ' + alg.name + '</label>';
+    });
+    container.innerHTML = html;
+  } else {
+    container.innerHTML = '<div style="color:#94a3b8;font-size:12px;padding:8px;">算法数据未加载</div>';
+  }
+}
+
+async function detectDependencies() {
+  var checkboxes = document.querySelectorAll('#depComponentSelect input[type="checkbox"]:checked');
+  var components = [];
+  checkboxes.forEach(function(cb) { components.push(cb.value); });
+  if (components.length === 0) { alert('请至少选择一个组件'); return; }
+  try {
+    var data = await apiPost('/assembly/dependencies/detect', { protocol_components: components });
+    var panel = document.getElementById('depResult');
+    var html = '<h4 style="color:#1e3a5f;margin-bottom:12px;">依赖检测报告</h4>';
+    html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">';
+    html += '<div style="padding:12px;background:#f0f7ff;border-radius:6px;text-align:center;"><strong style="font-size:20px;color:#1e3a5f;">' + (data.total_nodes || components.length) + '</strong><br><span style="font-size:12px;color:#666;">节点数</span></div>';
+    html += '<div style="padding:12px;background:#f0f7ff;border-radius:6px;text-align:center;"><strong style="font-size:20px;color:#1e3a5f;">' + (data.total_edges || 0) + '</strong><br><span style="font-size:12px;color:#666;">依赖边数</span></div>';
+    html += '<div style="padding:12px;' + (data.cycles_detected > 0 ? 'background:#fef2f2' : 'background:#ecfdf5') + ';border-radius:6px;text-align:center;"><strong style="font-size:20px;color:' + (data.cycles_detected > 0 ? '#dc2626' : '#059669') + ';">' + (data.cycles_detected || 0) + '</strong><br><span style="font-size:12px;color:#666;">循环依赖</span></div>';
+    html += '</div>';
+    // 依赖图
+    if (data.graph && data.graph.edges && data.graph.edges.length > 0) {
+      html += '<div style="margin-bottom:16px;"><strong>依赖关系图:</strong></div>';
+      html += '<table class="data-table"><thead><tr><th>源组件</th><th>→</th><th>依赖组件</th><th>类型</th></tr></thead><tbody>';
+      data.graph.edges.forEach(function(edge) {
+        html += '<tr><td>' + (edge.from || edge.source || '') + '</td><td style="text-align:center;">→</td><td>' + (edge.to || edge.target || '') + '</td><td><span class="badge badge-info">' + (edge.type || 'depends') + '</span></td></tr>';
+      });
+      html += '</tbody></table>';
+    } else {
+      html += '<div style="padding:12px;background:#ecfdf5;border-radius:6px;margin-bottom:12px;"><span class="badge badge-success">✓</span> 所选组件间无直接依赖关系，可独立部署。</div>';
+    }
+    // 循环依赖
+    if (data.cycles && data.cycles.length > 0) {
+      html += '<div style="margin-top:12px;padding:12px;background:#fef2f2;border-radius:6px;border-left:3px solid #dc2626;">';
+      html += '<strong style="color:#dc2626;">⚠ 检测到循环依赖:</strong><ul style="margin-top:8px;padding-left:16px;">';
+      data.cycles.forEach(function(c) {
+        var path = c.path || c;
+        html += '<li style="margin-bottom:4px;">' + (Array.isArray(path) ? path.join(' → ') : JSON.stringify(c)) + ' (长度: ' + (c.length || path.length) + ')</li>';
+      });
+      html += '</ul></div>';
+    } else {
+      html += '<div style="padding:12px;background:#ecfdf5;border-radius:6px;"><span class="badge badge-success">✓ 无循环依赖</span> — 组件依赖关系为有向无环图 (DAG)，满足安全部署要求。</div>';
+    }
+    panel.innerHTML = html;
+    panel.classList.remove('hidden');
+  } catch (e) {
+    var panel = document.getElementById('depResult');
+    panel.innerHTML = '<h4>检测失败</h4><p style="color:#dc2626;">' + e.message + '</p>';
+    panel.classList.remove('hidden');
+  }
+}
+
+// ===== MIGRATION (View 6) =====
+async function executeMigration() {
+  var checkboxes = document.querySelectorAll('#migAlgSelect input[type="checkbox"]:checked');
+  var currentAlgs = [];
+  checkboxes.forEach(function(cb) { currentAlgs.push(cb.value); });
+  if (currentAlgs.length === 0) { alert('请至少选择一个当前算法'); return; }
+  var scenario = document.getElementById('migScenario').value;
+  try {
+    var data = await apiPost('/assembly/migration/plan', {
+      current_algorithms: currentAlgs,
+      target_scenario: scenario
+    });
+    var panel = document.getElementById('migResult');
+    var html = '<h4 style="color:#1e3a5f;margin-bottom:16px;">迁移规划报告</h4>';
+    // 阶段
+    if (data.phases && data.phases.length > 0) {
+      html += '<div style="margin-bottom:20px;">';
+      data.phases.forEach(function(phase, i) {
+        var colors = ['#1e3a5f','#0d7377','#059669','#6366f1'];
+        html += '<div style="padding:16px;margin-bottom:12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;border-left:4px solid ' + colors[i % 4] + ';">';
+        html += '<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><span style="background:' + colors[i % 4] + ';color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">' + (i + 1) + '</span><strong style="font-size:14px;">' + (phase.name || phase.phase || '阶段 ' + (i + 1)) + '</strong></div>';
+        html += '<p style="font-size:13px;color:#555;margin-bottom:8px;">' + (phase.description || '') + '</p>';
+        if (phase.tasks && phase.tasks.length > 0) {
+          html += '<ul style="padding-left:20px;font-size:12px;color:#666;">';
+          phase.tasks.forEach(function(t) { html += '<li style="margin-bottom:2px;">' + (typeof t === 'string' ? t : t.task || JSON.stringify(t)) + '</li>'; });
+          html += '</ul>';
+        }
+        if (phase.duration) html += '<p style="font-size:11px;color:#888;margin-top:6px;">预计时长: ' + phase.duration + '</p>';
+        html += '</div>';
+      });
+      html += '</div>';
+    }
+    // 就绪度
+    if (data.readiness) {
+      html += '<div style="padding:16px;background:#f0f7ff;border-radius:8px;margin-bottom:16px;">';
+      html += '<strong style="color:#1e3a5f;">就绪度评估</strong>';
+      var readiness = data.readiness;
+      if (readiness.overall_score != null) {
+        html += '<div style="margin-top:8px;"><div style="background:#e5e7eb;height:12px;border-radius:6px;overflow:hidden;"><div style="height:100%;background:linear-gradient(90deg,#1e3a5f,#0d7377);width:' + readiness.overall_score + '%;border-radius:6px;"></div></div><span style="font-size:12px;color:#666;">综合得分: ' + readiness.overall_score + '/100</span></div>';
+      }
+      if (readiness.dimensions) {
+        html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px;">';
+        var dims = readiness.dimensions;
+        if (typeof dims === 'object' && !Array.isArray(dims)) {
+          Object.entries(dims).forEach(function(e) {
+            var val = e[1];
+            var score = (typeof val === 'object') ? val.score : val;
+            var detail = (typeof val === 'object') ? val.detail : '';
+            var label = e[0].replace(/_/g, ' ').replace(/readiness/i, '').trim();
+            html += '<div style="text-align:center;padding:10px;background:#fff;border-radius:6px;border:1px solid #e5e7eb;"><strong style="font-size:18px;color:#1e3a5f;">' + score + '</strong><span style="font-size:11px;color:#888;">/100</span><br><span style="font-size:11px;color:#666;">' + label + '</span>' + (detail ? '<br><span style="font-size:10px;color:#999;">' + detail + '</span>' : '') + '</div>';
+          });
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    // 风险
+    var risks = data.risk_assessment;
+    if (risks && typeof risks === 'object') {
+      html += '<div style="padding:16px;background:#fef3c7;border-radius:8px;margin-bottom:16px;">';
+      html += '<strong style="color:#92400e;">风险评估</strong><ul style="margin-top:8px;padding-left:16px;">';
+      var riskColors = {high:'#dc2626', medium:'#d97706', low:'#059669'};
+      if (Array.isArray(risks)) {
+        risks.forEach(function(r) {
+          var level = (typeof r === 'string') ? r : (r.level || 'medium');
+          var desc = (typeof r === 'string') ? r : (r.description || JSON.stringify(r));
+          html += '<li style="margin-bottom:6px;"><span style="color:' + (riskColors[level]||'#d97706') + ';font-weight:600;">[' + level.toUpperCase() + ']</span> ' + desc + '</li>';
+        });
+      } else {
+        Object.entries(risks).forEach(function(entry) {
+          var level = entry[0];
+          var items = entry[1];
+          var color = riskColors[level] || '#d97706';
+          if (Array.isArray(items)) {
+            items.forEach(function(item) {
+              html += '<li style="margin-bottom:6px;"><span style="color:' + color + ';font-weight:600;">[' + level.toUpperCase() + ']</span> ' + item + '</li>';
+            });
+          }
+        });
+      }
+      html += '</ul></div>';
+    }
+    // 时间线
+    if (data.timeline) {
+      var tl = data.timeline;
+      html += '<div style="padding:16px;background:#f5f3ff;border-radius:8px;">';
+      html += '<strong style="color:#6366f1;">时间线</strong>';
+      html += '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:8px;">';
+      html += '<div style="text-align:center;"><strong style="font-size:18px;color:#6366f1;">' + (tl.total_months || '--') + '</strong><br><span style="font-size:11px;">总月数</span></div>';
+      html += '<div style="text-align:center;"><strong style="font-size:18px;color:#6366f1;">' + (tl.current_phase || '--') + '</strong><br><span style="font-size:11px;">当前阶段</span></div>';
+      html += '<div style="text-align:center;"><strong style="font-size:18px;color:#6366f1;">' + (tl.estimated_completion || '--') + '</strong><br><span style="font-size:11px;">预计完成</span></div>';
+      html += '</div></div>';
+    }
+    panel.innerHTML = html;
+    panel.classList.remove('hidden');
+  } catch (e) {
+    var panel = document.getElementById('migResult');
+    panel.innerHTML = '<h4>规划失败</h4><p style="color:#dc2626;">' + e.message + '</p>';
+    panel.classList.remove('hidden');
+  }
+}
+</script>
+<!-- SCRIPT_PART5 -->
+<script>
+// ===== ALGORITHM EXECUTION (View 7) =====
+function switchExecTab(tab) {
+  document.querySelectorAll('#execTabs .tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  document.querySelectorAll('#view-execution .tab-content').forEach(function(c) { c.classList.remove('active'); });
+  if (tab === 'kem') {
+    document.querySelector('#execTabs .tab-btn:first-child').classList.add('active');
+    document.getElementById('execTabKem').classList.add('active');
+  } else {
+    document.querySelector('#execTabs .tab-btn:last-child').classList.add('active');
+    document.getElementById('execTabSig').classList.add('active');
+  }
+}
+
+function initExecSelects() {
+  var kemSel = document.getElementById('kemParamSelect');
+  var sigSel = document.getElementById('sigParamSelect');
+  kemSel.innerHTML = '<option value="">-- 选择 KEM 参数集 --</option>';
+  sigSel.innerHTML = '<option value="">-- 选择签名参数集 --</option>';
+  // 不可执行的算法类型（FHE/Hybrid/Threshold 不能直接作为 KEM 或签名执行）
+  var excludePatterns = ['BFV', 'CKKS', 'BGV', 'X25519', 'AKE-', 'Threshold-'];
+  if (algorithmsCache && algorithmsCache.algorithms) {
+    algorithmsCache.algorithms.forEach(function(alg) {
+      if (alg.parameter_sets) {
+        alg.parameter_sets.forEach(function(ps) {
+          // 跳过不可直接执行的算法
+          var skip = excludePatterns.some(function(p) { return ps.name.startsWith(p); });
+          if (skip) return;
+          var opt = document.createElement('option');
+          opt.value = ps.name;
+          opt.textContent = alg.name + ' / ' + ps.name + ' (Level ' + ps.nist_level + ')';
+          var isKem = (alg.scenarios && alg.scenarios.some(function(s) { return s === 'kem' || s === 'encryption'; }));
+          if (isKem) {
+            kemSel.appendChild(opt);
+          } else {
+            sigSel.appendChild(opt.cloneNode(true));
+          }
+        });
+      }
+    });
+  }
+  // Done populating selects
+}
+
+async function runKEM() {
+  var paramSet = document.getElementById('kemParamSelect').value;
+  if (!paramSet) { alert('请选择 KEM 参数集'); return; }
+  var panel = document.getElementById('kemResult');
+  panel.innerHTML = '<p style="color:#64748b;">执行中...</p>';
+  panel.classList.remove('hidden');
+  try {
+    var data = await apiPost('/kem/run', { parameter_set: paramSet });
+    var html = '<h4>KEM 执行结果 - ' + (data.algorithm || '') + ' / ' + (data.parameter_set || paramSet) + '</h4>';
+    html += '<table class="data-table"><thead><tr><th>步骤</th><th>结果</th><th>耗时</th></tr></thead><tbody>';
+    html += '<tr><td>密钥生成 (KeyGen)</td><td>公钥 ' + (data.pk_bytes || '--') + ' B, 私钥 ' + (data.sk_bytes || '--') + ' B</td><td>' + (data.keygen_ms || '--') + ' ms</td></tr>';
+    html += '<tr><td>封装 (Encapsulate)</td><td>密文 ' + (data.ct_bytes || '--') + ' B, 共享密钥 ' + (data.ss_bytes || '--') + ' B</td><td>' + (data.encaps_ms || '--') + ' ms</td></tr>';
+    html += '<tr><td>解封装 (Decapsulate)</td><td>共享密钥匹配: <span class="badge ' + (data.match ? 'badge-success' : 'badge-error') + '">' + (data.match ? '通过' : '失败') + '</span></td><td>' + (data.decaps_ms || '--') + ' ms</td></tr>';
+    html += '</tbody></table>';
+    html += '<h4 style="margin-top:16px;">中间值（Base64 编码）</h4>';
+    html += '<table class="data-table"><thead><tr><th>字段</th><th>值（截断显示）</th></tr></thead><tbody>';
+    html += '<tr><td>公钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.public_key_b64, 80) + '</td></tr>';
+    html += '<tr><td>私钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.secret_key_b64, 80) + '</td></tr>';
+    html += '<tr><td>密文</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.ciphertext_b64, 80) + '</td></tr>';
+    html += '<tr><td>共享密钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.shared_secret_b64, 80) + '</td></tr>';
+    html += '<tr><td>解封装密钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.decapsulated_secret_b64, 80) + '</td></tr>';
+    html += '</tbody></table>';
+    panel.innerHTML = html;
+  } catch (e) {
+    panel.innerHTML = '<h4>执行失败</h4><p style="color:#dc2626;">' + e.message + '</p>';
+  }
+}
+
+async function runSIG() {
+  var paramSet = document.getElementById('sigParamSelect').value;
+  var message = document.getElementById('sigMessage').value || 'Hello, PQC!';
+  if (!paramSet) { alert('请选择签名参数集'); return; }
+  var panel = document.getElementById('sigResult');
+  panel.innerHTML = '<p style="color:#64748b;">执行中...</p>';
+  panel.classList.remove('hidden');
+  try {
+    var data = await apiPost('/sig/run', { parameter_set: paramSet, message: message });
+    var html = '<h4>签名执行结果 - ' + (data.algorithm || '') + ' / ' + (data.parameter_set || paramSet) + '</h4>';
+    html += '<table class="data-table"><thead><tr><th>步骤</th><th>结果</th><th>耗时</th></tr></thead><tbody>';
+    html += '<tr><td>密钥生成 (KeyGen)</td><td>公钥 ' + (data.pk_bytes || '--') + ' B, 私钥 ' + (data.sk_bytes || '--') + ' B</td><td>' + (data.keygen_ms || '--') + ' ms</td></tr>';
+    html += '<tr><td>签名 (Sign)</td><td>签名长度 ' + (data.sig_bytes || '--') + ' B</td><td>' + (data.sign_ms || '--') + ' ms</td></tr>';
+    html += '<tr><td>验证 (Verify)</td><td>验证结果: <span class="badge ' + (data.verified ? 'badge-success' : 'badge-error') + '">' + (data.verified ? '通过' : '失败') + '</span></td><td>' + (data.verify_ms || '--') + ' ms</td></tr>';
+    html += '</tbody></table>';
+    html += '<h4 style="margin-top:16px;">中间值</h4>';
+    html += '<table class="data-table"><thead><tr><th>字段</th><th>值（截断显示）</th></tr></thead><tbody>';
+    html += '<tr><td>消息 (Hex)</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.message_hex, 80) + '</td></tr>';
+    html += '<tr><td>公钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.public_key_b64, 80) + '</td></tr>';
+    html += '<tr><td>私钥</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.secret_key_b64, 80) + '</td></tr>';
+    html += '<tr><td>签名</td><td style="font-family:monospace;font-size:11px;word-break:break-all;">' + truncateStr(data.signature_b64, 80) + '</td></tr>';
+    html += '</tbody></table>';
+    panel.innerHTML = html;
+  } catch (e) {
+    panel.innerHTML = '<h4>执行失败</h4><p style="color:#dc2626;">' + e.message + '</p>';
+  }
+}
+</script>
+<!-- SCRIPT_PART6 -->
+<script>
+// ===== ASSUMPTIONS (View 8) =====
+async function loadAssumptions() {
+  var categoryFilter = document.getElementById('assumptionCategoryFilter').value;
+  try {
+    var data = await apiGet('/api/assumptions');
+    var grid = document.getElementById('assumptionsGrid');
+    // Populate category filter if empty
+    var catSel = document.getElementById('assumptionCategoryFilter');
+    if (catSel.options.length <= 1 && data.categories) {
+      data.categories.forEach(function(cat) {
+        var opt = document.createElement('option');
+        opt.value = cat; opt.textContent = cat;
+        catSel.appendChild(opt);
+      });
+    }
+    var assumptions = data.assumptions || {};
+    var items = Object.values(assumptions);
+    if (categoryFilter) {
+      items = items.filter(function(a) { return a.category === categoryFilter; });
+    }
+    if (items.length === 0) {
+      grid.innerHTML = '<div style="color:#94a3b8;">无数据</div>';
+      return;
+    }
+    grid.innerHTML = items.map(function(a) {
+      var algList = (a.algorithms || []).join(', ');
+      return '<div class="card">'
+        + '<h4 style="font-size:14px;color:#1e3a5f;display:flex;align-items:center;gap:8px;">'
+        + a.name + ' <span class="badge badge-info">' + (a.category || '') + '</span></h4>'
+        + '<p style="font-size:11px;color:#94a3b8;margin:4px 0;">' + (a.name_en || '') + '</p>'
+        + '<p style="font-size:12px;color:#475569;margin:8px 0;"><strong>定义:</strong> ' + (a.definition || '') + '</p>'
+        + '<p style="font-size:12px;color:#475569;"><strong>最佳经典攻击:</strong> ' + (a.best_classical_attack || '--') + '</p>'
+        + '<p style="font-size:12px;color:#475569;"><strong>最佳量子攻击:</strong> ' + (a.best_quantum_attack || '--') + '</p>'
+        + '<p style="font-size:12px;color:#475569;"><strong>量子加速:</strong> ' + (a.quantum_speedup || '--') + '</p>'
+        + '<p style="font-size:12px;color:#475569;"><strong>置信度:</strong> ' + (a.confidence || '--') + '</p>'
+        + (algList ? '<p style="font-size:11px;color:#94a3b8;margin-top:8px;">相关算法: ' + algList + '</p>' : '')
+        + '</div>';
+    }).join('');
+  } catch (e) {
+    document.getElementById('assumptionsGrid').innerHTML = '<div style="color:#dc2626;">加载失败: ' + e.message + '</div>';
+  }
+}
+
+// ===== SECURITY LEVELS (View 9) =====
+async function loadSecurityLevels() {
+  try {
+    var data = await apiGet('/api/security-levels');
+    var grid = document.getElementById('levelsGrid');
+    var levels = data.levels || {};
+    var levelKeys = Object.keys(levels).sort();
+    if (levelKeys.length === 0) {
+      grid.innerHTML = '<div style="color:#94a3b8;">无数据</div>';
+      return;
+    }
+    grid.innerHTML = levelKeys.map(function(key) {
+      var lv = levels[key];
+      return '<div class="card level-card">'
+        + '<h4 style="font-size:15px;color:#1e3a5f;display:flex;align-items:center;gap:8px;">'
+        + '<span class="badge badge-level">Level ' + lv.level + '</span>'
+        + (lv.equivalent_classical || '') + '</h4>'
+        + '<p style="font-size:12px;color:#475569;margin:8px 0;">' + (lv.description || '') + '</p>'
+        + '<table class="data-table" style="margin:8px 0;"><tbody>'
+        + '<tr><td style="width:120px;font-weight:600;">经典比特</td><td>' + (lv.classical_bits || '--') + ' bits</td></tr>'
+        + '<tr><td style="font-weight:600;">量子比特</td><td>' + (lv.quantum_bits || '--') + ' bits</td></tr>'
+        + '<tr><td style="font-weight:600;">威胁模型</td><td>' + (lv.threat_model || '--') + '</td></tr>'
+        + '<tr><td style="font-weight:600;">适用场景</td><td>' + (lv.use_cases || '--') + '</td></tr>'
+        + '</tbody></table>'
+        + '</div>';
+    }).join('');
+  } catch (e) {
+    document.getElementById('levelsGrid').innerHTML = '<div style="color:#dc2626;">加载失败: ' + e.message + '</div>';
+  }
+}
+
+// ===== SYSTEM HEALTH (View 10) =====
+async function checkHealthAll() {
+  try {
+    var data = await apiGet('/api/health/all');
+    var tbody = document.getElementById('healthBody');
+    document.getElementById('healthTimestamp').textContent = '更新时间: ' + (data.timestamp || new Date().toLocaleString('zh-CN'));
+    if (data.endpoints && data.endpoints.length > 0) {
+      tbody.innerHTML = data.endpoints.map(function(ep) {
+        var statusBadge = ep.status === 'ok' || ep.status === 'healthy'
+          ? '<span class="badge badge-success">正常</span>'
+          : '<span class="badge badge-error">' + (ep.status || '异常') + '</span>';
+        return '<tr><td>' + (ep.path || '') + '</td><td>' + (ep.method || '') + '</td><td>' + (ep.name || '') + '</td><td>' + statusBadge + '</td><td>' + (ep.response_ms != null ? ep.response_ms : '--') + '</td></tr>';
+      }).join('');
+    } else {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">无端点数据</td></tr>';
+    }
+  } catch (e) {
+    document.getElementById('healthBody').innerHTML = '<tr><td colspan="5" style="color:#dc2626;">健康检查失败: ' + e.message + '</td></tr>';
+  }
+}
+</script>
+<!-- SCRIPT_PART7 -->
+<script>
+// ===== API PLAYGROUND =====
+function updatePlayground() {
+  var val = document.getElementById('playgroundEndpoint').value;
+  var bodyDiv = document.getElementById('playgroundBody');
+  var inputArea = document.getElementById('playgroundInput');
+  if (!val) { bodyDiv.classList.add('hidden'); return; }
+  bodyDiv.classList.remove('hidden');
+  var parts = val.split('|');
+  var method = parts[0];
+  var path = parts[1];
+  // Set default body for POST
+  if (method === 'POST') {
+    var defaultBodies = {
+      '/assembly/components/filter': '{\n  "algorithm_category": "kem",\n  "security_level": 3\n}',
+      '/assembly/assemble': '{\n  "template_id": "tls13_pq",\n  "assignments": {\n    "kem_slot": "ML-KEM-768"\n  }\n}',
+      '/assembly/dependencies/detect': '{\n  "protocol_components": ["ML-KEM-768", "ML-DSA-65"]\n}',
+      '/assembly/migration/plan': '{\n  "current_algorithms": ["RSA-2048", "ECDSA-P256"],\n  "target_scenario": "hybrid_tls"\n}',
+      '/kem/run': '{\n  "parameter_set": "ML-KEM-768"\n}',
+      '/sig/run': '{\n  "parameter_set": "ML-DSA-65",\n  "message": "Hello PQC"\n}',
+      '/security/estimate': '{\n  "parameter_set": "ML-KEM-768"\n}',
+      '/homomorphic/run': '{\n  "operation": "add",\n  "values": [42, 17],\n  "scheme": "bfv"\n}',
+      '/zkp/run': '{\n  "statement": "range_proof",\n  "secret_value": 42,\n  "public_bound": 100\n}'
+    };
+    inputArea.value = defaultBodies[path] || '{}';
+    inputArea.parentElement.style.display = 'block';
+  } else {
+    inputArea.value = '';
+    inputArea.parentElement.style.display = 'none';
+  }
+  generateCodeExamples(method, path);
+}
+
+function generateCodeExamples(method, path) {
+  var baseUrl = window.location.origin;
+  var body = document.getElementById('playgroundInput').value || '{}';
+  // cURL
+  var curl = '';
+  if (method === 'GET') {
+    curl = 'curl -X GET "' + baseUrl + path + '"';
+  } else {
+    curl = 'curl -X POST "' + baseUrl + path + '" \\\n  -H "Content-Type: application/json" \\\n  -d \'' + body.replace(/\n/g, '') + '\'';
+  }
+  document.getElementById('codeCurl').textContent = curl;
+  // Python
+  var python = '';
+  if (method === 'GET') {
+    python = 'import requests\n\nresp = requests.get("' + baseUrl + path + '")\nprint(resp.json())';
+  } else {
+    python = 'import requests\nimport json\n\npayload = ' + body + '\n\nresp = requests.post(\n    "' + baseUrl + path + '",\n    json=payload\n)\nprint(json.dumps(resp.json(), indent=2, ensure_ascii=False))';
+  }
+  document.getElementById('codePython').textContent = python;
+  // JavaScript
+  var js = '';
+  if (method === 'GET') {
+    js = 'const resp = await fetch("' + path + '");\nconst data = await resp.json();\nconsole.log(data);';
+  } else {
+    js = 'const payload = ' + body + ';\n\nconst resp = await fetch("' + path + '", {\n  method: "POST",\n  headers: { "Content-Type": "application/json" },\n  body: JSON.stringify(payload)\n});\nconst data = await resp.json();\nconsole.log(data);';
+  }
+  document.getElementById('codeJs').textContent = js;
+}
+
+function switchCodeTab(btn, tab) {
+  var parent = btn.closest('.view') || document.getElementById('view-health');
+  parent.querySelectorAll('.tabs .tab-btn').forEach(function(b) { b.classList.remove('active'); });
+  parent.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
+  btn.classList.add('active');
+  var tabMap = { 'curl': 'codeTabCurl', 'python': 'codeTabPython', 'js': 'codeTabJs' };
+  document.getElementById(tabMap[tab]).classList.add('active');
+}
+
+async function executePlayground() {
+  var val = document.getElementById('playgroundEndpoint').value;
+  if (!val) return;
+  var parts = val.split('|');
+  var method = parts[0];
+  var path = parts[1];
+  var resultPanel = document.getElementById('playgroundResult');
+  var responseEl = document.getElementById('playgroundResponse');
+  resultPanel.classList.remove('hidden');
+  responseEl.textContent = '请求中...';
+  try {
+    var options = { method: method, headers: { 'Content-Type': 'application/json' } };
+    if (method === 'POST') {
+      options.body = document.getElementById('playgroundInput').value || '{}';
+    }
+    var resp = await fetch(path, options);
+    var data = await resp.json();
+    responseEl.textContent = JSON.stringify(data, null, 2);
+  } catch (e) {
+    responseEl.textContent = '请求失败: ' + e.message;
+  }
+}
+</script>
+<!-- SCRIPT_PART8 -->
+<script>
+// ===== INITIALIZATION =====
+document.addEventListener('DOMContentLoaded', async function() {
+  await initDashboard();
+  initTemplates();
+  initAssemblySelect();
+  initDepSelect();
+  initExecSelects();
+  loadAssumptions();
+  loadSecurityLevels();
+});
+</script>
+</body>
+</html>
